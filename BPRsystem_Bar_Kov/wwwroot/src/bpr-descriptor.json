@@ -1,0 +1,54 @@
+
+{
+  "name": "BPR",
+  "uri": "http://bprsystem.local/schema/bpr",
+  "prefix": "bpr",
+  "xml": {
+    "tagAlias": "lowerCase"
+  },
+  "types": [
+    {
+      "name": "BPRBaseElement",
+      "extends": [
+        "bpmn:BaseElement"
+      ],
+      "properties": [
+        {
+          "name": "duration",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "cost",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "resourceRole",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "resourceCount",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "successProbability",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "waitingTime",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "transitionProbability",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    }
+  ]
+}
