@@ -1,0 +1,142 @@
+﻿@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Процесс Либ - Вход</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="login-page">
+
+    <div class="login-left-panel"></div>
+
+    <div class="login-right-panel">
+        
+        <!-- БЛОК 1: ФОРМА ВХОДА-->
+        <div class="auth-card" id="login-view">
+            <h1>Вход в систему</h1>
+            <p class="subtitle">Введите ваши данные для доступа к процессам</p>
+
+            <form action="#" method="POST">
+                <div class="form-group">
+                    <label for="login">Email или Логин</label>
+                    <input type="text" id="login" placeholder="Введите ваш email" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Пароль</label>
+                    <input type="password" id="password" placeholder="Введите пароль" required>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-container">
+                        <input type="checkbox">
+                        Запомнить меня
+                    </label>
+                    <a href="#" class="forgot-password">Забыли пароль?</a>
+                </div>
+
+                <button type="submit" class="btn-submit">Войти</button>
+            </form>
+
+            <div class="register-link">
+                Нет аккаунта? <a href="#" onclick="toggleView('register'); return false;">Зарегистрироваться</a>
+            </div>
+        </div>
+
+        <!-- БЛОК 2: ФОРМА РЕГИСТРАЦИИ -->
+        <div class="auth-card register-card" id="register-view" style="display: none;">
+            <h1>Регистрация</h1>
+            
+            <!-- Переключатель Юр. лицо / Физ. лицо -->
+            <div class="register-tabs">
+                <button type="button" class="tab-btn active" onclick="switchForm('legal', this)">Юридическое лицо</button>
+                <button type="button" class="tab-btn" onclick="switchForm('individual', this)">Физическое лицо</button>
+            </div>
+
+            <!-- Форма для Юридического лица -->
+            <form id="form-legal" class="register-form active" action="#" method="POST">
+                <div class="form-row">
+                    <input type="text" placeholder="Название организации" required>
+                    <input type="email" placeholder="E-mail" required>
+                </div>
+                <div class="form-row">
+                    <input type="tel" placeholder="Телефон" required>
+                    <input type="text" placeholder="Логин" required>
+                </div>
+                <div class="form-row">
+                    <input type="password" placeholder="Пароль" required>
+                    <div></div> 
+                </div>
+                
+                <p class="register-disclaimer">
+                    Нажимая кнопку «Продолжить регистрацию», я подтверждаю свою дееспособность и даю согласие на хранение своих персональных данных.
+                </p>
+                <button type="submit" class="btn-dark-submit">Продолжить регистрацию</button>
+            </form>
+
+            <!-- Форма для Физического лица -->
+            <form id="form-individual" class="register-form" action="#" method="POST">
+                <div class="form-row">
+                    <input type="text" placeholder="Фамилия" required>
+                    <input type="text" placeholder="Имя" required>
+                </div>
+                <div class="form-row">
+                    <input type="text" placeholder="Отчество (при наличии)">
+                    <input type="email" placeholder="E-mail" required>
+                </div>
+                <div class="form-row">
+                    <input type="tel" placeholder="Телефон" required>
+                    <input type="text" placeholder="Логин" required>
+                </div>
+                <div class="form-row">
+                    <input type="password" placeholder="Пароль" required>
+                    <div></div>
+                </div>
+
+                <p class="register-disclaimer">
+                    Нажимая кнопку «Продолжить регистрацию», я подтверждаю свою дееспособность и даю согласие на хранение своих персональных данных.
+                </p>
+                <button type="submit" class="btn-dark-submit">Зарегистрироваться</button>
+            </form>
+
+            <div class="register-link" style="margin-top: 20px;">
+                Уже есть аккаунт? <a href="#" onclick="toggleView('login'); return false;">Войти</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Функция переключения между Входом и Регистрацией
+        function toggleView(view) {
+            const loginView = document.getElementById('login-view');
+            const registerView = document.getElementById('register-view');
+
+            if (view === 'register') {
+                loginView.style.display = 'none';
+                registerView.style.display = 'block';
+            } else {
+                loginView.style.display = 'block';
+                registerView.style.display = 'none';
+            }
+        }
+
+        // Функция переключения между формами Юр. и Физ. лица
+        function switchForm(type, btnElement) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            document.querySelectorAll('.register-form').forEach(form => form.classList.remove('active'));
+            if (type === 'legal') {
+                document.getElementById('form-legal').classList.add('active');
+            } else {
+                document.getElementById('form-individual').classList.add('active');
+            }
+        }
+    </script>
+</body>
+</html>
