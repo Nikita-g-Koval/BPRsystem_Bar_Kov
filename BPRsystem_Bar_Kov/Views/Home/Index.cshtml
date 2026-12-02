@@ -1,4 +1,5 @@
-﻿@{
+﻿
+@{
     ViewData["Title"] = "Редактор";
 }
 
@@ -8,13 +9,143 @@
     Сохранить схему
 </button>
 
-<div id="bpmn-container"
-     style="height: 600px; border: 1px solid #ccc;">
+<div class="bpmn-editor-layout">
+
+    <div id="bpmn-container"></div>
+
+    <aside id="bpmn-properties-panel">
+
+        <h4>Свойства элемента</h4>
+
+        <div id="bpmn-properties-content">
+            <p class="text-muted">
+                Выберите элемент на диаграмме,
+                чтобы изменить его свойства.
+            </p>
+        </div>
+
+    </aside>
+
 </div>
 
 <link rel="stylesheet"
-      href="@Url.Content("~/dist/assets/bpmn-init.css")" />
+      href="~/dist/assets/bpmn-init.css" />
 
-<script type="module"
-        src="@Url.Content("~/dist/assets/bpmn-init.js")">
-</script>
+<script src="~/dist/assets/bpmn-init.js"
+        type="module"></script>
+
+<style>
+    /* =========================================
+       1. ОБЩИЙ МАКЕТ РЕДАКТОРА
+       ========================================= */
+    .bpmn-editor-layout {
+        display: flex;
+        width: 100%;
+        height: 700px;
+        border: 1px solid #ccc;
+        overflow: hidden;
+    }
+
+    #bpmn-container {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+    }
+
+    /* =========================================
+       2. ПАНЕЛЬ СВОЙСТВ (СПРАВА)
+       ========================================= */
+    #bpmn-properties-panel {
+        width: 320px;
+        min-width: 320px;
+        padding: 16px;
+        border-left: 1px solid #ddd;
+        background: #fff;
+        overflow-y: auto;
+    }
+
+    #bpmn-properties-panel h4 {
+        margin-bottom: 20px;
+    }
+
+    /* Поля ввода и секции в панели свойств */
+    .bpr-field {
+        margin-bottom: 14px;
+    }
+
+    .bpr-field label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+
+    .bpr-field input {
+        width: 100%;
+        padding: 7px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+    }
+
+    .bpr-section {
+        margin-top: 22px;
+        padding-top: 15px;
+        border-top: 1px solid #ddd;
+    }
+
+    .bpr-section h5 {
+        margin-bottom: 15px;
+    }
+
+    /* =========================================
+       3. ПАЛИТРА ИНСТРУМЕНТОВ (СЛЕВА)
+       ========================================= */
+    
+    /* Размеры, позиционирование и прокрутка */
+    .djs-palette {
+        width: 90px !important; /* Ширина под 2 колонки */
+        top: 20px !important;
+        bottom: 20px !important;
+        height: auto !important; 
+        max-height: none !important; 
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    /* Сетка в 2 колонки для групп элементов */
+    .djs-palette .group {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 4px;
+        width: 100%;
+        padding: 5px;
+        box-sizing: border-box;
+    }
+
+    /* Центрирование иконок внутри ячеек сетки */
+    .djs-palette .entry {
+        width: 100% !important;
+        height: 40px !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        margin: 0 !important;
+    }
+
+    /* Скрываем заголовки групп (опционально) */
+    .djs-palette .group-header {
+        display: none !important; 
+    }
+
+    /* Стилизация скроллбара палитры */
+    .djs-palette::-webkit-scrollbar {
+        width: 6px;
+    }
+    .djs-palette::-webkit-scrollbar-thumb {
+        background-color: #c0c0c0;
+        border-radius: 3px;
+    }
+    .djs-palette::-webkit-scrollbar-track {
+        background: transparent;
+    }
+</style>
+
