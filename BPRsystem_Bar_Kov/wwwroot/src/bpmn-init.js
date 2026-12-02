@@ -1,28 +1,283 @@
+
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 
-// Подключаем стили
 import 'bpmn-js/dist/assets/diagram-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
 
+import bprDescriptor from './bpr-descriptor.json';
+import CustomPaletteProvider from './custom-palette';
+
+// Инициализация custom-palette
+const CustomPaletteModule = {
+    __init__: ['customPaletteProvider'],
+
+    customPaletteProvider: [
+        'type',
+        CustomPaletteProvider
+    ]
+};
+
 // Инициализация BPMN Modeler
 const bpmnModeler = new BpmnModeler({
-    container: '#bpmn-container'
+    container: '#bpmn-container',
+
+    additionalModules: [
+        CustomPaletteModule
+    ],
+
+    moddleExtensions: {
+        bpr: bprDescriptor
+    }
 });
 
-// Делаем доступным из консоли браузера
 window.bpmnModeler = bpmnModeler;
 
-// Создаём начальную диаграмму
+// Получаем необходимые сервисы
+const modeling = bpmnModeler.get('modeling');
+const moddle = bpmnModeler.get('moddle');
+const elementRegistry = bpmnModeler.get('elementRegistry');
+const propertiesContent = document.getElementById(
+    'bpmn-properties-content'
+);
+
+// Проверка типа BPMN-элемента
+function isType(element, type) {
+    return element && element.businessObject.$instanceOf(type);
+}
+
+// Создание поля ввода
+function createField(label, key, value, type = 'text') {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'bpr-field';
+
+    const caption = document.createElement('label');
+    caption.textContent = label;
+
+    const input = document.createElement('input');
+    input.type = type;
+    input.value = value ?? '';
+
+    if (type === 'number') {
+        input.min = '0';
+        input.step = 'any';
+    }
+
+    wrapper.appendChild(caption);
+    wrapper.appendChild(input);
+
+    return { wrapper, input, key };
+}
+
+// Сохранение BPR-свойства
+function updateBprProperty(element, key, value) {
+    const properties = {};
+
+    properties[key] = value === '' ? undefined : value;
+
+    modeling.updateProperties(element, properties);
+}
+
+// Сохранение стандартного названия
+function updateElementName(element, value) {
+    modeling.updateLabel(element, value);
+}
+
+// Сохранение документации
+function updateDocumentation(element, value) {
+    const documentation = value.trim()
+        ? [
+            moddle.create('bpmn:Documentation', {
+                text: value
+            })
+        ]
+        : [];
+
+    modeling.updateProperties(element, {
+        documentation
+    });
+}
+
+// Получение документации
+function getDocumentation(element) {
+    const docs = element.businessObject.documentation || [];
+
+    return docs.map(doc => doc.text || '').join('\n');
+}
+
+// Создание панели
+function renderProperties(element) {
+    propertiesContent.innerHTML = '';
+
+    if (!element || element.labelTarget) {
+        propertiesContent.textContent =
+            'Выберите элемент диаграммы.';
+        return;
+    }
+
+    const businessObject = element.businessObject;
+
+    // Стандартные BPMN-свойства
+    const bpmnSection = document.createElement('div');
+
+    const bpmnTitle = document.createElement('h5');
+    bpmnTitle.textContent = 'BPMN';
+    bpmnSection.appendChild(bpmnTitle);
+
+    // Идентификатор
+    const idField = createField(
+        'Идентификатор',
+        'id',
+        businessObject.id
+    );
+
+    idField.input.disabled = true;
+    bpmnSection.appendChild(idField.wrapper);
+
+    // Название
+    const nameField = createField(
+        'Название',
+        'name',
+        businessObject.name
+    );
+
+    nameField.input.addEventListener('change', () => {
+        updateElementName(element, nameField.input.value);
+    });
+
+    bpmnSection.appendChild(nameField.wrapper);
+
+    // Документация
+    const descriptionField = createField(
+        'Описание',
+        'documentation',
+        getDocumentation(element)
+    );
+
+    descriptionField.input.addEventListener('change', () => {
+        updateDocumentation(
+            element,
+            descriptionField.input.value
+        );
+    });
+
+    bpmnSection.appendChild(descriptionField.wrapper);
+
+    propertiesContent.appendChild(bpmnSection);
+
+    // BPR-параметры
+    const bprSection = document.createElement('div');
+    bprSection.className = 'bpr-section';
+
+    const bprTitle = document.createElement('h5');
+    bprTitle.textContent = 'Параметры BPR';
+
+    bprSection.appendChild(bprTitle);
+
+    const fields = [];
+
+    function addBprField(label, key, type = 'number') {
+        const field = createField(
+            label,
+            key,
+            businessObject[key],
+            type
+        );
+
+        field.input.addEventListener('change', () => {
+            const value = field.input.value.trim();
+
+            if (value !== '' && type === 'number') {
+                const number = Number(value);
+
+                if (!Number.isFinite(number) || number < 0) {
+                    alert('Введите корректное неотрицательное число.');
+                    field.input.value = businessObject[key] ?? '';
+                    return;
+                }
+            }
+
+            if (
+                key === 'successProbability' ||
+                key === 'transitionProbability'
+            ) {
+                const number = Number(value);
+
+                if (value !== '' && (number < 0 || number > 100)) {
+                    alert('Вероятность должна быть от 0 до 100%.');
+                    field.input.value = businessObject[key] ?? '';
+                    return;
+                }
+            }
+
+            updateBprProperty(element, key, value);
+        });
+
+        fields.push(field);
+        bprSection.appendChild(field.wrapper);
+    }
+
+    // Задачи и подпроцессы
+    if (isType(element, 'bpmn:Activity')) {
+        addBprField('Длительность (мин.)', 'duration');
+        addBprField('Стоимость (руб.)', 'cost');
+        addBprField('Количество исполнителей', 'resourceCount');
+
+        addBprField(
+            'Роль исполнителя',
+            'resourceRole',
+            'text'
+        );
+
+        addBprField(
+            'Вероятность успешного выполнения (%)',
+            'successProbability'
+        );
+    }
+
+    // События
+    if (isType(element, 'bpmn:Event')) {
+        addBprField('Время ожидания (мин.)', 'waitingTime');
+    }
+
+    // Потоки управления
+    if (isType(element, 'bpmn:SequenceFlow')) {
+        addBprField(
+            'Вероятность перехода (%)',
+            'transitionProbability'
+        );
+    }
+
+    if (fields.length === 0) {
+        const message = document.createElement('p');
+        message.className = 'text-muted';
+        message.textContent =
+            'Для этого типа элемента дополнительных BPR-параметров пока нет.';
+
+        bprSection.appendChild(message);
+    }
+
+    propertiesContent.appendChild(bprSection);
+}
+
+// Реакция на выбор элемента
+bpmnModeler.on('selection.changed', event => {
+    const selectedElement = event.newSelection[0];
+
+    renderProperties(selectedElement);
+});
+
+// Начальная диаграмма
 async function initializeBpmn() {
     try {
         await bpmnModeler.createDiagram();
 
-        console.log('BPMN диаграмма успешно создана!');
-
+        console.log('BPMN-редактор успешно инициализирован!');
     } catch (error) {
-        console.error('Ошибка создания BPMN диаграммы:', error);
+        console.error(
+            'Ошибка создания BPMN-диаграммы:',
+            error
+        );
     }
 }
 
-// Запускаем инициализацию
 initializeBpmn();
