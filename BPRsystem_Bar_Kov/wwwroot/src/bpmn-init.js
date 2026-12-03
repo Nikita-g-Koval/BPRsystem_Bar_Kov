@@ -385,3 +385,47 @@ async function initializeBpmn() {
 }
 
 initializeBpmn();
+
+
+// Сохранение схемы в базу данных
+const saveBtn = document.getElementById('save-btn');
+
+if (saveBtn) {
+    saveBtn.addEventListener('click', async () => {
+        try {
+            // 1. Получаем XML из редактора
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            
+            // 2. Формируем данные для отправки
+            const data = {
+                name: "Схема " + new Date().toLocaleTimeString(),
+                xml: xml
+            };
+
+            // 3. Отправляем POST-запрос на наш C# контроллер
+            const response = await fetch('/api/process/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            // 4. Обрабатываем ответ
+            if (response.ok) {
+                const result = await response.json();
+                // Обратите внимание: в C# вы возвращаете { Message = "...", Id = ... }
+                // Значит, в result будут свойства message и id (с маленькой буквы в JSON)
+                alert(`Успех! Схема сохранена с ID: ${result.id}`);
+                console.log("Ответ сервера:", result);
+            } else {
+                const errorText = await response.text();
+                console.error("Ошибка сервера:", errorText);
+                alert("Ошибка при сохранении: " + errorText);
+            }
+        } catch (err) {
+            console.error('Ошибка при отправке:', err);
+            alert("Произошла ошибка при отправке схемы.");
+        }
+    });
+}

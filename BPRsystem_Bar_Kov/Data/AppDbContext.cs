@@ -13,5 +13,6 @@ namespace BPRsystem_Bar_Kov.Data
         public DbSet<Company> Companies { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<CompanyUser> CompanyUsers { get; set; }
+        public DbSet<ProcessModel> ProcessModels { get; set; }
     }
 }
