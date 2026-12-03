@@ -1,4 +1,3 @@
-
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 
 import 'bpmn-js/dist/assets/diagram-js.css';
@@ -39,6 +38,106 @@ const elementRegistry = bpmnModeler.get('elementRegistry');
 const propertiesContent = document.getElementById(
     'bpmn-properties-content'
 );
+
+// ======================
+// Автоматическая раскраска по типу
+// ======================
+
+const BPMN_COLORS = {
+    events: {
+        fill: '#D5F5E3',
+        stroke: '#239B56'
+    },
+    activities: {
+        fill: '#D6EAF8',
+        stroke: '#2874A6'
+    },
+    gateways: {
+        fill: '#FCF3CF',
+        stroke: '#D4AC0D'
+    },
+    data: {
+        fill: '#E8DAEF',
+        stroke: '#884EA0'
+    },
+    flows: {
+        stroke: '#566573'
+    }
+};
+
+function getElementColor(element) {
+    if (!element || !element.businessObject || element.labelTarget) {
+        return null;
+    }
+
+    const bo = element.businessObject;
+
+    if (bo.$instanceOf('bpmn:Event')) {
+        return BPMN_COLORS.events;
+    }
+
+    if (bo.$instanceOf('bpmn:Activity')) {
+        return BPMN_COLORS.activities;
+    }
+
+    if (bo.$instanceOf('bpmn:Gateway')) {
+        return BPMN_COLORS.gateways;
+    }
+
+    if (
+        bo.$instanceOf('bpmn:DataObjectReference') ||
+        bo.$instanceOf('bpmn:DataStoreReference') ||
+        bo.$instanceOf('bpmn:TextAnnotation')
+    ) {
+        return BPMN_COLORS.data;
+    }
+
+    if (
+        bo.$instanceOf('bpmn:SequenceFlow') ||
+        bo.$instanceOf('bpmn:MessageFlow')
+    ) {
+        return BPMN_COLORS.flows;
+    }
+
+    return null;
+}
+
+function applyElementColor(element) {
+    const colors = getElementColor(element);
+
+    if (colors) {
+        modeling.setColor(element, colors);
+    }
+}
+
+function applyAllColors() {
+    elementRegistry.forEach(element => {
+        applyElementColor(element);
+    });
+}
+
+// Раскраска новых фигур (с небольшой задержкой)
+bpmnModeler.on('shape.added', event => {
+    setTimeout(() => {
+        applyElementColor(event.element);
+    }, 0);
+});
+
+// Раскраска новых соединений
+bpmnModeler.on('connection.added', event => {
+    setTimeout(() => {
+        applyElementColor(event.element);
+    }, 0);
+});
+
+// Раскраска после импорта диаграммы
+bpmnModeler.on('import.done', () => {
+    applyAllColors();
+});
+
+// ======================
+// Остальной код
+// ======================
 
 // Проверка типа BPMN-элемента
 function isType(element, type) {
@@ -270,6 +369,11 @@ bpmnModeler.on('selection.changed', event => {
 async function initializeBpmn() {
     try {
         await bpmnModeler.createDiagram();
+
+        // Небольшая задержка, чтобы стартовый элемент успел отрисоваться
+        setTimeout(() => {
+            applyAllColors();
+        }, 50);
 
         console.log('BPMN-редактор успешно инициализирован!');
     } catch (error) {
