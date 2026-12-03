@@ -2,7 +2,7 @@
    1. БАЗОВЫЕ НАСТРОЙКИ
    ========================================= */
 body {
-    background-color: #f3f4f6; 
+    background-color: #f3f4f6;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     margin: 0;
     min-height: 100vh;
@@ -13,15 +13,15 @@ body {
    ========================================= */
 .sidebar {
     width: 260px;
-    background-color: #1e293b; 
+    background-color: #1e293b;
     height: 100vh;
     position: fixed;
     top: 0;
     left: 0;
     display: flex;
     flex-direction: column;
-    color: #94a3b8; 
-    z-index: 1000; 
+    color: #94a3b8;
+    z-index: 1000;
 }
 
 /* Шапка сайдбара (Логотип) */
@@ -35,7 +35,7 @@ body {
 
 /* Стили для картинки-логотипа */
 .logo-icon {
-    background-color: transparent; 
+    background-color: transparent;
     width: 80px;
     height: 80px;
     display: flex;
@@ -46,7 +46,7 @@ body {
 .sidebar-logo-img {
     width: 100%;
     height: 100%;
-    object-fit: contain; 
+    object-fit: contain;
 }
 
 .logo-text {
@@ -167,11 +167,11 @@ body {
    ========================================= */
 .main-content {
     margin-left: 260px;
-    padding: 30px;
-    width: calc(100% - 260px); 
+    padding: 10px;
+    width: calc(100% - 260px);
     min-height: 100vh;
     box-sizing: border-box;
-    display: block; 
+    display: block;
 }
 /* =========================================
    4. СТИЛИ ДЛЯ СТРАНИЦЫ ВХОДА (entry.cshtml)
@@ -185,8 +185,8 @@ body.login-page {
 }
 
 .login-left-panel {
-    flex: 0 0 33.333%; 
-    background-color: #1e293b; 
+    flex: 0 0 33.333%;
+    background-color: #1e293b;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -195,7 +195,7 @@ body.login-page {
 }
 
 .login-right-panel {
-    flex: 1; 
+    flex: 1;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -327,7 +327,7 @@ body.login-page {
    ========================================= */
 .auth-card {
     width: 100%;
-    max-width: 440px; 
+    max-width: 440px;
     padding: 40px;
     border-radius: 12px;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
@@ -346,13 +346,13 @@ body.login-page {
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
 }
 
-.register-card h1 {
-    font-size: 36px;
-    font-weight: 400;
-    margin-bottom: 30px;
-    color: #ffffff;
-    text-align: center;
-}
+    .register-card h1 {
+        font-size: 36px;
+        font-weight: 400;
+        margin-bottom: 30px;
+        color: #ffffff;
+        text-align: center;
+    }
 
 /* Табы (Юр/Физ лицо) */
 .register-tabs {
@@ -374,15 +374,15 @@ body.login-page {
     transition: all 0.3s;
 }
 
-.tab-btn:hover {
-    color: #cbd5e1;
-}
+    .tab-btn:hover {
+        color: #cbd5e1;
+    }
 
-.tab-btn.active {
-    color: #ffffff;
-    border-bottom: 2px solid #3b82f6;
-    font-weight: 500;
-}
+    .tab-btn.active {
+        color: #ffffff;
+        border-bottom: 2px solid #3b82f6;
+        font-weight: 500;
+    }
 
 /* Сетка для полей регистрации */
 .form-row {
@@ -391,26 +391,26 @@ body.login-page {
     margin-bottom: 20px;
 }
 
-.form-row input {
-    flex: 1;
-    padding: 14px 16px;
-    background-color: transparent;
-    border: 1px solid #475569;
-    border-radius: 4px;
-    color: #ffffff;
-    font-size: 15px;
-    outline: none;
-    transition: border-color 0.2s ease;
-}
+    .form-row input {
+        flex: 1;
+        padding: 14px 16px;
+        background-color: transparent;
+        border: 1px solid #475569;
+        border-radius: 4px;
+        color: #ffffff;
+        font-size: 15px;
+        outline: none;
+        transition: border-color 0.2s ease;
+    }
 
-.form-row input::placeholder {
-    color: #64748b;
-}
+        .form-row input::placeholder {
+            color: #64748b;
+        }
 
-.form-row input:focus {
-    border-color: #3b82f6;
-    background-color: rgba(59, 130, 246, 0.05);
-}
+        .form-row input:focus {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.05);
+        }
 
 /* Текст согласия и кнопка регистрации */
 .register-disclaimer {
@@ -437,23 +437,30 @@ body.login-page {
     margin: 0 auto;
 }
 
-.btn-dark-submit:hover {
-    background-color: #475569;
-}
+    .btn-dark-submit:hover {
+        background-color: #475569;
+    }
 
 /* Управление отображением форм регистрации */
 .register-form {
     display: none;
 }
 
-.register-form.active {
-    display: block;
-    animation: fadeIn 0.3s ease;
-}
+    .register-form.active {
+        display: block;
+        animation: fadeIn 0.3s ease;
+    }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* Адаптивность */
@@ -462,6 +469,7 @@ body.login-page {
         flex-direction: column;
         gap: 15px;
     }
+
     .register-tabs {
         flex-direction: column;
         gap: 10px;
@@ -472,7 +480,7 @@ body.login-page {
    ========================================= */
 #bpmn-container {
     width: 100% !important;
-    height: calc(100vh - 150px) !important;
+    height: calc(100vh-20px) !important;
     min-height: 500px;
     border: 1px solid #ccc;
     background-color: #ffffff;

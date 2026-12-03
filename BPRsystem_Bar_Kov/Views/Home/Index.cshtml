@@ -1,13 +1,12 @@
-﻿
-@{
+﻿@{
     ViewData["Title"] = "Редактор";
 }
 
-<h1>Редактор схем</h1>
+@* <h1>Редактор схем</h1> *@
 
-<button id="save-btn" class="btn btn-primary mb-3">
+@* <button id="save-btn" class="btn btn-primary mb-3">
     Сохранить схему
-</button>
+</button> *@
 
 <div class="bpmn-editor-layout">
 
@@ -41,15 +40,16 @@
     .bpmn-editor-layout {
         display: flex;
         width: 100%;
-        height: 700px;
-        border: 1px solid #ccc;
+        height: 100vh; /* вместо calc(100vh) */
         overflow: hidden;
+        box-sizing: border-box;
     }
 
     #bpmn-container {
         flex: 1;
         min-width: 0;
         height: 100%;
+        box-sizing: border-box;
     }
 
     /* =========================================
@@ -58,6 +58,8 @@
     #bpmn-properties-panel {
         width: 320px;
         min-width: 320px;
+        height: 100%; /* ключевое: высота как у холста */
+        box-sizing: border-box; /* padding и border входят в 100% */
         padding: 16px;
         border-left: 1px solid #ddd;
         background: #fff;
@@ -105,8 +107,8 @@
         width: 90px !important; /* Ширина под 2 колонки */
         top: 20px !important;
         bottom: 90px !important;
-        height: auto !important; 
-        max-height: none !important; 
+        height: auto !important;
+        max-height: none !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
     }
@@ -133,7 +135,7 @@
 
     /* Скрываем заголовки групп (опционально) */
     .djs-palette .group-header {
-        display: none !important; 
+        display: none !important;
     }
 
     /* Стилизация скроллбара палитры */
@@ -148,4 +150,3 @@
         background: transparent;
     }
 </style>
-
