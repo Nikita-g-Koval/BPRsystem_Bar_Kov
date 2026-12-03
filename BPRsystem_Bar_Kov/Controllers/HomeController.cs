@@ -11,6 +11,11 @@ namespace BPRsystem_Bar_Kov.Controllers
             return View();
         }
 
+        public IActionResult Entry()
+        {
+            return View();
+        }
+
         public IActionResult Privacy()
         {
             return View();
