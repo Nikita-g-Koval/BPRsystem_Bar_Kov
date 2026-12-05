@@ -417,6 +417,7 @@ if (saveBtn) {
                 // Обратите внимание: в C# вы возвращаете { Message = "...", Id = ... }
                 // Значит, в result будут свойства message и id (с маленькой буквы в JSON)
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
+				await loadDiagramList();
                 console.log("Ответ сервера:", result);
             } else {
                 const errorText = await response.text();
@@ -429,3 +430,77 @@ if (saveBtn) {
         }
     });
 }
+
+// ======================
+// ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
+// ======================
+
+const diagramSelect = document.getElementById('schema-select');
+
+// 1. Функция загрузки списка схем
+async function loadDiagramList() {
+    try {
+        const response = await fetch('/api/process/list');
+        if (!response.ok) throw new Error('Ошибка загрузки списка');
+        
+        const list = await response.json();
+        
+        // Очищаем список (оставляем только первую заглушку)
+        diagramSelect.innerHTML = '<option value="">-- Загрузить сохраненную схему --</option>';
+        
+        // Заполняем список
+        list.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item.id;
+            // Форматируем дату для красоты
+            const date = new Date(item.createdAt).toLocaleString();
+            option.textContent = `${item.name} (${date})`;
+            diagramSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Ошибка получения списка схем:', error);
+    }
+}
+
+// 2. Функция загрузки конкретной схемы на холст
+async function loadDiagram(xml) {
+    try {
+        await bpmnModeler.importXML(xml);
+        
+        // Принудительно применяем раскраску после загрузки
+        setTimeout(() => {
+            applyAllColors();
+        }, 50);
+        
+        console.log("Схема успешно загружена!");
+    } catch (err) {
+        console.error("Ошибка при импорте схемы:", err);
+        alert("Не удалось загрузить схему (возможно, поврежден XML).");
+    }
+}
+
+// 3. Слушатель события изменения выпадающего списка
+diagramSelect.addEventListener('change', async (e) => {
+    const id = e.target.value;
+    if (!id) return; // Если выбрана заглушка — ничего не делаем
+
+    try {
+        const response = await fetch(`/api/process/${id}`);
+        if (!response.ok) throw new Error('Ошибка получения схемы');
+        
+        const process = await response.json();
+        
+        // Загружаем XML в редактор
+        await loadDiagram(process.bpmnXml);
+        
+    } catch (error) {
+        console.error('Ошибка загрузки схемы:', error);
+        alert("Не удалось загрузить схему с сервера.");
+    }
+});
+
+// 4. Инициализация списка при старте страницы
+// Вызываем загрузку списка сразу после инициализации редактора
+document.addEventListener('DOMContentLoaded', () => {
+    loadDiagramList();
+});

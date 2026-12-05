@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using BPRsystem_Bar_Kov.Data;
 using BPRsystem_Bar_Kov.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace BPRsystem_Bar_Kov.Controllers
 {
@@ -34,6 +35,26 @@ namespace BPRsystem_Bar_Kov.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(new { Message = "Схема успешно сохранена!", Id = process.Id });
+        }
+
+        // Получение списка всех схем (без XML)
+        [HttpGet("list")]
+        public async Task<IActionResult> GetDiagramList()
+        {
+            var list = await _context.ProcessModels
+                .Select(p => new { p.Id, p.Name, p.CreatedAt })
+                .OrderByDescending(p => p.CreatedAt) // Сначала новые
+                .ToListAsync();
+            return Ok(list);
+        }
+
+        // Получение конкретной схемы по ID (с XML)
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetDiagramById(long id)
+        {
+            var process = await _context.ProcessModels.FindAsync(id);
+            if (process == null) return NotFound("Схема не найдена");
+            return Ok(process);
         }
     }
 
