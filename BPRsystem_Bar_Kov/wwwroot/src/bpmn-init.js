@@ -435,10 +435,12 @@ if (saveBtn) {
 // ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
 // ======================
 
-const diagramSelect = document.getElementById('schema-select');
+const diagramSelect = document.getElementById('diagram-select');
 
 // 1. Функция загрузки списка схем
 async function loadDiagramList() {
+    if (!diagramSelect) return;
+    
     try {
         const response = await fetch('/api/process/list');
         if (!response.ok) throw new Error('Ошибка загрузки списка');
@@ -467,7 +469,7 @@ async function loadDiagram(xml) {
     try {
         await bpmnModeler.importXML(xml);
         
-        // Принудительно применяем раскраску после загрузки
+        // Принудительно применяем раскраску после загрузки (с небольшой задержкой)
         setTimeout(() => {
             applyAllColors();
         }, 50);
@@ -480,27 +482,28 @@ async function loadDiagram(xml) {
 }
 
 // 3. Слушатель события изменения выпадающего списка
-diagramSelect.addEventListener('change', async (e) => {
-    const id = e.target.value;
-    if (!id) return; // Если выбрана заглушка — ничего не делаем
+if (diagramSelect) {
+    diagramSelect.addEventListener('change', async (e) => {
+        const id = e.target.value;
+        if (!id) return; // Если выбрана заглушка — ничего не делаем
 
-    try {
-        const response = await fetch(`/api/process/${id}`);
-        if (!response.ok) throw new Error('Ошибка получения схемы');
-        
-        const process = await response.json();
-        
-        // Загружаем XML в редактор
-        await loadDiagram(process.bpmnXml);
-        
-    } catch (error) {
-        console.error('Ошибка загрузки схемы:', error);
-        alert("Не удалось загрузить схему с сервера.");
-    }
-});
+        try {
+            const response = await fetch(`/api/process/${id}`);
+            if (!response.ok) throw new Error('Ошибка получения схемы');
+            
+            const process = await response.json();
+            
+            // Загружаем XML в редактор
+            await loadDiagram(process.bpmnXml);
+            
+        } catch (error) {
+            console.error('Ошибка загрузки схемы:', error);
+            alert("Не удалось загрузить схему с сервера.");
+        }
+    });
+}
 
 // 4. Инициализация списка при старте страницы
-// Вызываем загрузку списка сразу после инициализации редактора
 document.addEventListener('DOMContentLoaded', () => {
     loadDiagramList();
 });
