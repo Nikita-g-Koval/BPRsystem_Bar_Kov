@@ -366,4 +366,8 @@ FodyWeavers.xsd
 node_modules/
 
 # Vite build
-wwwroot/dist/
+/BPRsystem_Bar_Kov/wwwroot/dist/assets
+
+# DataBase connection settings
+/BPRsystem_Bar_Kov/appsettings.json
+/BPRsystem_Bar_Kov/appsettings.Development.json

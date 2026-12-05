@@ -4,9 +4,15 @@
 
 @* <h1>Редактор схем</h1> *@
 
-@* <button id="save-btn" class="btn btn-primary mb-3">
-    Сохранить схему
-</button> *@
+<!-- Блок с кнопками и списком -->
+<div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+    <button id="save-btn" class="btn btn-primary">Сохранить схему</button>
+        
+    <!-- Выпадающий список для загрузки -->
+    <select id="diagram-select" class="form-select" style="width: 300px;">
+        <option value="">-- Загрузить сохраненную схему --</option>
+    </select>
+</div>
 
 <div class="bpmn-editor-layout">
 
