@@ -370,3 +370,4 @@ node_modules/
 
 # DataBase connection settings
 /BPRsystem_Bar_Kov/appsettings.json
+/BPRsystem_Bar_Kov/appsettings.Development.json
