@@ -368,3 +368,4 @@ node_modules/
 # Vite build
 wwwroot/dist/
 /BPRsystem_Bar_Kov/wwwroot/dist/assets
+/BPRsystem_Bar_Kov/appsettings.json
