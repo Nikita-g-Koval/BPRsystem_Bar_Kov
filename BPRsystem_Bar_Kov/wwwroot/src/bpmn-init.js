@@ -414,8 +414,6 @@ if (saveBtn) {
             // 4. Обрабатываем ответ
             if (response.ok) {
                 const result = await response.json();
-                // Обратите внимание: в C# вы возвращаете { Message = "...", Id = ... }
-                // Значит, в result будут свойства message и id (с маленькой буквы в JSON)
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
 				await loadDiagramList();
                 console.log("Ответ сервера:", result);
@@ -437,7 +435,7 @@ if (saveBtn) {
 
 const diagramSelect = document.getElementById('diagram-select');
 
-// 1. Функция загрузки списка схем
+// Функция загрузки списка схем
 async function loadDiagramList() {
     if (!diagramSelect) return;
     
@@ -464,7 +462,7 @@ async function loadDiagramList() {
     }
 }
 
-// 2. Функция загрузки конкретной схемы на холст
+// Функция загрузки конкретной схемы на холст
 async function loadDiagram(xml) {
     try {
         await bpmnModeler.importXML(xml);
@@ -481,7 +479,39 @@ async function loadDiagram(xml) {
     }
 }
 
-// 3. Слушатель события изменения выпадающего списка
+// Функция удаления конкретной схемы из бд
+const deleteBtn = document.getElementById('delete-btn');
+
+if (deleteBtn) {
+    deleteBtn.addEventListener('click', async () => {
+        try {
+            const diagram_id = diagramSelect.value;
+            if (!diagram_id) {
+                alert("Выберите схему в выпадающем списке для её удаления");
+                return;
+            };
+
+            const response = await fetch(`/api/process/${diagram_id}`,
+                {
+                    method: 'DELETE'
+                });
+            if (!response.ok) throw new Error('Ошибка удаления диаграммы');
+
+            // Очистить холст (создать новую пустую диаграмму)
+            await bpmnModeler.createDiagram();
+            // Обновить список схем в выпадающем меню
+            await loadDiagramList();
+
+            console.log("Схема успешно удалена!");
+        } catch (err) {
+            console.error("Ошибка при удалении схемы:", err);
+            alert("Не удалось удалить схему.");
+        }
+    });
+}
+
+
+// Слушатель события изменения выпадающего списка
 if (diagramSelect) {
     diagramSelect.addEventListener('change', async (e) => {
         const id = e.target.value;
@@ -503,7 +533,7 @@ if (diagramSelect) {
     });
 }
 
-// 4. Инициализация списка при старте страницы
+// Инициализация списка при старте страницы
 document.addEventListener('DOMContentLoaded', () => {
     loadDiagramList();
 });
