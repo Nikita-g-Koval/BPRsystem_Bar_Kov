@@ -20,6 +20,7 @@ const CustomPaletteModule = {
 const bpmnModeler = new BpmnModeler({
     container: '#bpmn-container',
 
+
     additionalModules: [
         CustomPaletteModule
     ],
@@ -395,7 +396,7 @@ if (saveBtn) {
         try {
             // 1. Получаем XML из редактора
             const { xml } = await bpmnModeler.saveXML({ format: true });
-            
+
             // 2. Формируем данные для отправки
             const data = {
                 name: "Схема " + new Date().toLocaleTimeString(),
@@ -417,7 +418,7 @@ if (saveBtn) {
                 // Обратите внимание: в C# вы возвращаете { Message = "...", Id = ... }
                 // Значит, в result будут свойства message и id (с маленькой буквы в JSON)
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
-				await loadDiagramList();
+                await loadDiagramList();
                 console.log("Ответ сервера:", result);
             } else {
                 const errorText = await response.text();
@@ -430,80 +431,196 @@ if (saveBtn) {
         }
     });
 }
-
 // ======================
-// ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
+// ОБРАБОТКА КЛИКОВ ПО HTML-ПАЛИТРЕ
+// (drag&drop + режим "клик по палитре → клик по холсту")
 // ======================
 
-const diagramSelect = document.getElementById('diagram-select');
-
-// 1. Функция загрузки списка схем
-async function loadDiagramList() {
-    if (!diagramSelect) return;
-    
-    try {
-        const response = await fetch('/api/process/list');
-        if (!response.ok) throw new Error('Ошибка загрузки списка');
-        
-        const list = await response.json();
-        
-        // Очищаем список (оставляем только первую заглушку)
-        diagramSelect.innerHTML = '<option value="">-- Загрузить сохраненную схему --</option>';
-        
-        // Заполняем список
-        list.forEach(item => {
-            const option = document.createElement('option');
-            option.value = item.id;
-            // Форматируем дату для красоты
-            const date = new Date(item.createdAt).toLocaleString();
-            option.textContent = `${item.name} (${date})`;
-            diagramSelect.appendChild(option);
-        });
-    } catch (error) {
-        console.error('Ошибка получения списка схем:', error);
+document.addEventListener('DOMContentLoaded', () => {
+    const modeler = window.bpmnModeler;
+    if (!modeler) {
+        console.error('BPMN Modeler не найден');
+        return;
     }
-}
 
-// 2. Функция загрузки конкретной схемы на холст
-async function loadDiagram(xml) {
-    try {
-        await bpmnModeler.importXML(xml);
-        
-        // Принудительно применяем раскраску после загрузки (с небольшой задержкой)
-        setTimeout(() => {
-            applyAllColors();
-        }, 50);
-        
-        console.log("Схема успешно загружена!");
-    } catch (err) {
-        console.error("Ошибка при импорте схемы:", err);
-        alert("Не удалось загрузить схему (возможно, поврежден XML).");
+    const elementFactory = modeler.get('elementFactory');
+    const create = modeler.get('create');
+    const canvas = modeler.get('canvas');
+
+    const paletteItems = document.querySelectorAll('.palette-item');
+
+    // Текущий "отложенный" тип для режима клик-клик
+    let pendingItem = null;   // DOM-элемент палитры
+    let pendingType = null;   // bpmn:Task и т.п.
+    let pendingOptions = null; // доп. опции (eventDefinitionType, isExpanded, ...)
+
+    // Сброс режима "клик-клик"
+    function resetPending() {
+        if (pendingItem) {
+            pendingItem.classList.remove('active');
+        }
+        pendingItem = null;
+        pendingType = null;
+        pendingOptions = null;
+        document.body.classList.remove('bpmn-placement-mode');
     }
-}
 
-// 3. Слушатель события изменения выпадающего списка
-if (diagramSelect) {
-    diagramSelect.addEventListener('change', async (e) => {
-        const id = e.target.value;
-        if (!id) return; // Если выбрана заглушка — ничего не делаем
+    // Вход в режим "клик-клик"
+    function enterPlacementMode(item, type, options) {
+        // Повторный клик по тому же пункту — выключаем режим
+        if (pendingItem === item) {
+            resetPending();
+            return;
+        }
+
+        resetPending();
+
+        pendingItem = item;
+        pendingType = type;
+        pendingOptions = options || {};
+        item.classList.add('active');
+        document.body.classList.add('bpmn-placement-mode');
+    }
+
+    // Собираем опции фигуры по data-атрибутам пункта палитры
+    function buildOptions(item) {
+        const type = item.dataset.element;
+        const eventDefinitionType = item.dataset.eventDefinition;
+
+        const options = { type };
+
+        if (eventDefinitionType) {
+            options.eventDefinitionType = eventDefinitionType;
+        }
+
+        if (type === 'bpmn:SubProcess') {
+            options.isExpanded = true;
+            options.width = 350;
+            options.height = 200;
+        }
+
+        return options;
+    }
+
+    // Обработка клика по холсту в режиме "клик-клик"
+    function onCanvasClick(event) {
+        if (!pendingType) return;
+
+        // Клик по самому холсту (не по фигуре/связи)
+        const target = event.target;
+
+        // Игнорируем клики по overlay-элементам bpmn-js (палитра, контекст и т.п.)
+        if (target.closest && target.closest('.djs-palette, .djs-context-pad, .djs-overlay')) {
+            return;
+        }
+
+        // Проверяем, что клик был именно по canvas-контейнеру
+        const canvasContainer = canvas.getContainer();
+        if (!canvasContainer.contains(target)) return;
+
+        // Игнорируем клики по уже существующим фигурам/связям,
+        // чтобы не создавать элементы "поверх" них
+        const existingElement = modeler.get('elementRegistry').filter(
+            el => el.id && el.businessObject && target.closest(`[data-element-id="${el.id}"]`)
+        );
+
+        // Получаем координаты клика в системе canvas
+        const rect = canvasContainer.getBoundingClientRect();
+        const clientX = event.clientX - rect.left;
+        const clientY = event.clientY - rect.top;
+
+        // Переводим экранные координаты в координаты диаграммы
+        const rootElement = canvas.getRootElement();
+        const position = {
+            x: clientX + canvasContainer.scrollLeft,
+            y: clientY + canvasContainer.scrollTop
+        };
+
+        // Компенсируем viewbox (зум/скролл)
+        const viewbox = canvas.viewbox();
+        position.x = position.x / viewbox.scale + viewbox.x;
+        position.y = position.y / viewbox.scale + viewbox.y;
+
+        // Центрируем фигуру в точке клика
+        const shape = elementFactory.createShape(pendingOptions);
+
+        const offsetX = (shape.width || 100) / 2;
+        const offsetY = (shape.height || 80) / 2;
 
         try {
-            const response = await fetch(`/api/process/${id}`);
-            if (!response.ok) throw new Error('Ошибка получения схемы');
-            
-            const process = await response.json();
-            
-            // Загружаем XML в редактор
-            await loadDiagram(process.bpmnXml);
-            
-        } catch (error) {
-            console.error('Ошибка загрузки схемы:', error);
-            alert("Не удалось загрузить схему с сервера.");
+            modeling.createShape(
+                shape,
+                {
+                    x: position.x - offsetX,
+                    y: position.y - offsetY
+                },
+                rootElement
+            );
+        } catch (err) {
+            console.error('Ошибка создания элемента по клику:', err);
+        }
+
+        // После создания выходим из режима (если не нужен "мультирежим")
+        resetPending();
+    }
+
+    // Навешиваем обработчики на пункты палитры
+    paletteItems.forEach(item => {
+        const type = item.dataset.element;
+        if (!type) return;
+
+        // mousedown — drag&drop (как было)
+        item.addEventListener('mousedown', function (e) {
+            // Если мы в режиме клик-клик — не начинаем drag
+            if (pendingType) return;
+
+            e.preventDefault();
+
+            const options = buildOptions(item);
+
+            try {
+                const shape = elementFactory.createShape(options);
+                create.start(e, shape);
+            } catch (err) {
+                console.error('Ошибка создания элемента:', err);
+            }
+        });
+
+        // click — режим "клик-клик"
+        // Отличаем клик от drag: если был mousedown+mousemove+up,
+        // то click всё равно сработает, но браузер вызовет его и после drag.
+        // Поэтому клик обрабатываем только если пользователь не двигал мышь.
+        let downX = 0, downY = 0, moved = false;
+
+        item.addEventListener('mousedown', e => {
+            downX = e.clientX;
+            downY = e.clientY;
+            moved = false;
+        });
+
+        item.addEventListener('mousemove', e => {
+            if (Math.abs(e.clientX - downX) > 3 || Math.abs(e.clientY - downY) > 3) {
+                moved = true;
+            }
+        });
+
+        item.addEventListener('click', e => {
+            if (moved) return; // это был drag, а не клик
+            e.preventDefault();
+
+            const options = buildOptions(item);
+            enterPlacementMode(item, type, options);
+        });
+    });
+
+    // Клик по холсту создаёт фигуру
+    const canvasContainer = canvas.getContainer();
+    canvasContainer.addEventListener('click', onCanvasClick);
+
+    // Выход из режима по Esc
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            resetPending();
         }
     });
-}
-
-// 4. Инициализация списка при старте страницы
-document.addEventListener('DOMContentLoaded', () => {
-    loadDiagramList();
 });
