@@ -388,6 +388,7 @@ initializeBpmn();
 
 
 // Сохранение схемы в базу данных
+const diagramNameInput = document.getElementById('diagram-name-input');
 const saveBtn = document.getElementById('save-btn');
 
 if (saveBtn) {
@@ -395,10 +396,30 @@ if (saveBtn) {
         try {
             // 1. Получаем XML из редактора
             const { xml } = await bpmnModeler.saveXML({ format: true });
+
+            const name = diagramNameInput.value.trim();
+            if (!name) {
+                alert("Введите название схемы");
+                return;
+            }
+
+            // Проверка, есть ли уже схема с таким именем в списке
+            const existingOptions = Array.from(diagramSelect.options);
+            const isDuplicate = existingOptions.some(option => {
+                // option.textContent содержит "Имя (дата)", поэтому проверяем начало строки
+                return option.value !== "" && option.textContent.startsWith(name + " (");
+            });
+
+            if (isDuplicate) {
+                const confirmSave = confirm(`Схема с именем "${name}" уже существует. Вы уверены, что хотите сохранить еще одну?`);
+                if (!confirmSave) {
+                    return; // Прерываем сохранение, если пользователь нажал "Отмена"
+                }
+            }
             
-            // 2. Формируем данные для отправки
+            // 2. Данные для отправки
             const data = {
-                name: "Схема " + new Date().toLocaleTimeString(),
+                name: name,
                 xml: xml
             };
 
@@ -415,7 +436,8 @@ if (saveBtn) {
             if (response.ok) {
                 const result = await response.json();
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
-				await loadDiagramList();
+                await loadDiagramList();
+                diagramNameInput.value = ''; // Очистка инпута
                 console.log("Ответ сервера:", result);
             } else {
                 const errorText = await response.text();
@@ -525,7 +547,9 @@ if (diagramSelect) {
             
             // Загружаем XML в редактор
             await loadDiagram(process.bpmnXml);
-            
+
+            diagramNameInput.value = process.name;
+
         } catch (error) {
             console.error('Ошибка загрузки схемы:', error);
             alert("Не удалось загрузить схему с сервера.");
