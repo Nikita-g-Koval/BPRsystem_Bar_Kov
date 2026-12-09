@@ -145,13 +145,38 @@ ViewData["Title"] = "Редактор";
             </div>
         </details>
 
-        <!-- ГРУППА 2: ЗАДАЧИ -->
+        <!-- ГРУППА 2: ДЕЙСТВИЯ -->
         <details class="palette-category group-tasks">
-            <summary>ЗАДАЧИ</summary>
+            <summary>ДЕЙСТВИЯ</summary>
             <div class="palette-submenu">
-                <div class="palette-item" data-element="bpmn:Task">
-                    <span class="icon">▭</span> Задача исполнителя
-                </div>
+
+                <!-- Подкатегория: ЗАДАЧА -->
+                <details class="palette-category">
+                    <summary>Задача</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:UserTask">
+                            <span class="icon">🙋‍</span> Пользовательская
+                        </div>
+                        <div class="palette-item" data-element="bpmn:ServiceTask">
+                            <span class="icon">⚙</span> Сервис
+                        </div>
+                        <div class="palette-item" data-element="bpmn:ScriptTask">
+                            <span class="icon">🧾</span> Сценарий
+                        </div>
+                        <div class="palette-item" data-element="bpmn:BusinessRuleTask">
+                            <span class="icon">📝</span> Бизнес-правило
+                        </div>
+                        <div class="palette-item" data-element="bpmn:SendTask">
+                            <span class="icon">📨</span> Отправка сообщения
+                        </div>
+                        <div class="palette-item" data-element="bpmn:ReceiveTask">
+                            <span class="icon">📩</span> Получение сообщения
+                        </div>
+                        <div class="palette-item" data-element="bpmn:ManualTask">
+                            <span class="icon">✋🏻</span> Неавтоматизированная
+                        </div>
+                    </div>
+                </details>
                 <div class="palette-item" data-element="bpmn:UserTask">
                     <span class="icon">👤</span> Пользовательская
                 </div>
@@ -350,9 +375,9 @@ ViewData["Title"] = "Редактор";
             list-style: none;
             border-radius: 4px;
             transition: background 0.15s;
-            font-size: 14px; /* Такой же, как у palette-item */
+            font-size: 14px; 
             color: #505562;
-            font-weight: 400; /* Обычный вес, как у пунктов */
+            font-weight: 400; 
         }
 
             .palette-category summary::-webkit-details-marker {
@@ -388,7 +413,7 @@ ViewData["Title"] = "Редактор";
         border-left: 2px solid #e0e3e9;
     }
 
-        /* Элементы внутри подменю (такие же, как обычные пункты) */
+        /* Элементы внутри подменю*/
         .palette-submenu .palette-item {
             padding: 6px 8px;
             font-size: 14px;
@@ -397,7 +422,7 @@ ViewData["Title"] = "Редактор";
             margin-bottom: 1px;
         }
 
-    /* --- ЦВЕТОВЫЕ СХЕМЫ ДЛЯ ГРУПП (только цвет, без размера шрифта) --- */
+    /* --- ЦВЕТОВЫЕ СХЕМЫ ДЛЯ ГРУПП--- */
 
     /* 1. ЗЕЛЕНЫЕ (СОБЫТИЯ) */
     .group-events > summary {
