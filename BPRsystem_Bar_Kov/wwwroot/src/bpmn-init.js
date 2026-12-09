@@ -344,31 +344,57 @@ document.addEventListener('DOMContentLoaded', () => {
 // Валидация шлюзов (оранжевая)
 // ======================
 
+let isHighlighting = false; // Флаг
+
 const GATEWAY_ERROR_COLOR = {
     stroke: '#E67E22',   // Оранжевая обводка
     fill: '#FDEBD0'      // Светло-оранжевая заливка
 };
 
 function highlightInvalidGateways() {
-    const results = validateAllGateways(elementRegistry);
+    // Если функция уже работает — выходим, чтобы не было бесконечного цикла
+    if (isHighlighting) return;
+    isHighlighting = true;
 
-    // Сброс
-    elementRegistry.forEach(el => {
-        if (el.businessObject && el.businessObject.$instanceOf('bpmn:Gateway')) {
+    try {
+        const results = validateAllGateways(elementRegistry);
+
+        // Сброс (перебор только шлюзов)
+        elementRegistry.filter(el =>
+            el.businessObject && el.businessObject.$instanceOf('bpmn:Gateway')
+        ).forEach(el => {
             applyElementColor(el);
-        }
-    });
+        });
 
-    // Подсветка ошибок
-    results.forEach(({ element, errors }) => {
-        modeling.setColor(element, GATEWAY_ERROR_COLOR);
-        const gfx = elementRegistry.getGraphics(element);
-        if (gfx) gfx.setAttribute('title', errors.join('\n'));
-    });
+        // Подсветка ошибок
+        results.forEach(({ element, errors }) => {
+            modeling.setColor(element, GATEWAY_ERROR_COLOR);
+            const gfx = elementRegistry.getGraphics(element);
+            if (gfx) gfx.setAttribute('title', errors.join('\n'));
+        });
+    } catch (err) {
+        console.error("Ошибка при валидации шлюзов:", err);
+    } finally {
+        // Снимаем флаг в любом случае
+        isHighlighting = false;
+    }
 }
 
-bpmnModeler.on('commandStack.changed', () => setTimeout(highlightInvalidGateways, 50));
-bpmnModeler.on('import.done', () => setTimeout(highlightInvalidGateways, 50));
+// Вместо прямого вызова, создаем обертку
+let highlightTimeout;
+
+bpmnModeler.on('commandStack.changed', () => {
+    clearTimeout(highlightTimeout); // Отменяем предыдущий таймер
+    highlightTimeout = setTimeout(() => {
+        highlightInvalidGateways();
+    }, 300); // Ждем 300 мс тишины
+});
+bpmnModeler.on('import.done', () => {
+    clearTimeout(highlightTimeout);
+    highlightTimeout = setTimeout(() => {
+        highlightInvalidGateways();
+    }, 300);
+});
 
 // ======================
 // HTML-Палитра (Клик-клик и Drag&Drop)
