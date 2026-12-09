@@ -56,6 +56,17 @@ namespace BPRsystem_Bar_Kov.Controllers
             if (process == null) return NotFound("Схема не найдена");
             return Ok(process);
         }
+
+        // Удаление конкретной схемы по ID
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteDiagramById(long id)
+        {
+            var process = await _context.ProcessModels.FindAsync(id);
+            if (process == null) return NotFound("Схема не найдена");
+            _context.ProcessModels.Remove(process);
+            await _context.SaveChangesAsync();
+            return Ok("Схема успешно удалена");
+        }
     }
 
     // Data Transfer Object class для данных с фронтенда

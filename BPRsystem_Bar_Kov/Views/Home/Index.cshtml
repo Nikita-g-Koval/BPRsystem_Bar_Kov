@@ -7,11 +7,15 @@
 <!-- Блок с кнопками и списком -->
 <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
     <button id="save-btn" class="btn btn-primary">Сохранить схему</button>
+    <button id="delete-btn" class="btn btn-danger">Удалить схему</button>
         
     <!-- Выпадающий список для загрузки -->
     <select id="diagram-select" class="form-select" style="width: 300px;">
         <option value="">-- Загрузить сохраненную схему --</option>
     </select>
+    <!-- Поле ввода для имни -->
+    <input type="text" id="diagram-name-input" class="form-control" 
+           placeholder="Введите название схемы..." style="width: 250px;">
 </div>
 
 <div class="bpmn-editor-layout">
