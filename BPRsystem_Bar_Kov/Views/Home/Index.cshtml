@@ -1,5 +1,5 @@
-﻿@{
-    ViewData["Title"] = "Редактор";
+﻿﻿﻿@{
+ViewData["Title"] = "Редактор";
 }
 
 <!-- Блок с кнопками и списком -->
@@ -15,447 +15,179 @@
     <aside id="custom-palette">
         <h4 class="palette-title">Элементы BPMN 2.0</h4>
 
-        <div class="palette-group palette-group-events">
-            <div class="palette-group-header">СОБЫТИЯ</div>
+        <!-- ГРУППА 1: СОБЫТИЯ -->
+        <details class="palette-category group-events">
+            <summary>СОБЫТИЯ</summary>
+            <div class="palette-submenu">
+                <!-- Базовые события -->
+                <div class="palette-item" data-element="bpmn:StartEvent"><span class="icon">○</span> Начальное</div>
+                <div class="palette-item" data-element="bpmn:IntermediateThrowEvent"><span class="icon">◎</span> Промежуточное</div>
+                <div class="palette-item" data-element="bpmn:EndEvent"><span class="icon">●</span> Завершающее</div>
+                <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:TerminateEventDefinition"><span class="icon">⬤</span> Останов</div>
 
-            <!-- ТРИ ОСНОВНЫХ СОБЫТИЯ -->
-            <div class="palette-item" data-element="bpmn:StartEvent">
-                <span class="icon">○</span> Начальное
+                <!-- Подкатегории событий -->
+                <details class="palette-category">
+                    <summary><span class="icon">✉</span> Сообщения</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MessageEventDefinition">Начальное</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MessageEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MessageEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальное (непрерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:MessageEventDefinition">Обрабатывающее</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:MessageEventDefinition" data-cancel-activity="true">Промежуточное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:MessageEventDefinition" data-cancel-activity="false">Промежуточное (непрерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:MessageEventDefinition">Генерирующее</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:MessageEventDefinition">Завершающее</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">◷</span> Таймер</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:TimerEventDefinition">Начальный</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:TimerEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальный (прерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:TimerEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальный (непрерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:TimerEventDefinition">Обрабатывающий</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:TimerEventDefinition" data-cancel-activity="true">Промежуточный (прерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:TimerEventDefinition" data-cancel-activity="false">Промежуточный (непрерывающий)</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">▲</span> Эскалация</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:EscalationEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:EscalationEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальная (непрерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:EscalationEventDefinition" data-cancel-activity="true">Промежуточная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:EscalationEventDefinition" data-cancel-activity="false">Промежуточная (непрерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:EscalationEventDefinition">Генерирующая</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:EscalationEventDefinition">Завершающая</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">▤</span> Условное</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ConditionalEventDefinition">Начальное</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ConditionalEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ConditionalEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальное (непрерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:ConditionalEventDefinition">Обрабатывающее</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:ConditionalEventDefinition" data-cancel-activity="true">Промежуточное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:ConditionalEventDefinition" data-cancel-activity="false">Промежуточное (непрерывающее)</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">↪</span> Ссылка</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:LinkEventDefinition">Обрабатывающая</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:LinkEventDefinition">Генерирующая</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">↯</span> Ошибка</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ErrorEventDefinition">Начальная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:ErrorEventDefinition" data-cancel-activity="true">Промежуточная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:ErrorEventDefinition">Завершающая</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">✖</span> Отмена</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:CancelEventDefinition" data-cancel-activity="true">Промежуточная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:CancelEventDefinition">Завершающая</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">◀◀</span> Компенсация</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:CompensateEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальная (прерывающая)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:CompensateEventDefinition" data-cancel-activity="false" data-always-solid="true" data-marker="unfilled">Промежуточная</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:CompensateEventDefinition">Генерирующая</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:CompensateEventDefinition">Завершающая</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">△</span> Сигнал</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:SignalEventDefinition">Начальный</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:SignalEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальный (прерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:SignalEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальный (непрерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:SignalEventDefinition">Обрабатывающий</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:SignalEventDefinition" data-cancel-activity="true">Промежуточный (прерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:SignalEventDefinition" data-cancel-activity="false">Промежуточный (непрерывающий)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:SignalEventDefinition">Генерирующее</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:SignalEventDefinition">Завершающий</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">⬠</span> Составное</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MultipleEventDefinition">Начальное</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:MultipleEventDefinition">Промежуточное ловящее</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:MultipleEventDefinition">Промежуточное выбрасывающее</div>
+                        <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:MultipleEventDefinition">Завершающее</div>
+                    </div>
+                </details>
+
+                <details class="palette-category">
+                    <summary><span class="icon">✚</span> Параллельное составное</summary>
+                    <div class="palette-submenu">
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition">Начальное</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition">Промежуточное</div>
+                    </div>
+                </details>
             </div>
-            <div class="palette-item" data-element="bpmn:IntermediateThrowEvent">
-                <span class="icon">◎</span> Промежуточное
+        </details>
+
+        <!-- ГРУППА 2: ЗАДАЧИ -->
+        <details class="palette-category group-tasks">
+            <summary>ЗАДАЧИ</summary>
+            <div class="palette-submenu">
+                <div class="palette-item" data-element="bpmn:Task">
+                    <span class="icon">▭</span> Задача исполнителя
+                </div>
+                <div class="palette-item" data-element="bpmn:UserTask">
+                    <span class="icon">👤</span> Пользовательская
+                </div>
+                <div class="palette-item" data-element="bpmn:SubProcess">
+                    <span class="icon">⊞</span> Подпроцесс
+                </div>
             </div>
-            <div class="palette-item" data-element="bpmn:EndEvent">
-                <span class="icon">●</span> Завершающее
+        </details>
+
+        <!-- ГРУППА 3: ШЛЮЗЫ -->
+        <details class="palette-category group-gateways">
+            <summary>ШЛЮЗЫ</summary>
+            <div class="palette-submenu">
+                <div class="palette-item" data-element="bpmn:ExclusiveGateway">
+                    <span class="icon">✕</span> Исключающий (XOR)
+                </div>
+                <div class="palette-item" data-element="bpmn:ParallelGateway">
+                    <span class="icon">✚</span> Параллельный (AND)
+                </div>
+                <div class="palette-item" data-element="bpmn:InclusiveGateway">
+                    <span class="icon">◯</span> Включающий (OR)
+                </div>
+                <div class="palette-item" data-element="bpmn:ComplexGateway">
+                    <span class="icon">✱</span> Сложный
+                </div>
+                <div class="palette-item" data-element="bpmn:EventBasedGateway">
+                    <span class="icon">⯃</span> Событийный
+                </div>
+                <div class="palette-item" data-element="bpmn:EventBasedGateway" data-instantiate="true" data-event-gateway-type="Exclusive">
+                    <span class="icon">⬠</span> Событийный (искл.)
+                </div>
+                <div class="palette-item" data-element="bpmn:EventBasedGateway" data-instantiate="true" data-event-gateway-type="Parallel">
+                    <span class="icon">⊕</span> Событийный (парал.)
+                </div>
             </div>
-
-            <!-- СООБЩЕНИЯ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">✉</span> Сообщения
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:MessageEventDefinition">
-                        Начальное
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:MessageEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальное (прерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:MessageEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="false">
-                        Начальное (непрерывающее)
-                    </div>
-
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:MessageEventDefinition">
-                        Обрабатывающее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:MessageEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточное (прерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:MessageEventDefinition"
-                         data-cancel-activity="false">
-                        Промежуточное (непрерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:MessageEventDefinition">
-                        Генерирующее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:MessageEventDefinition">
-                        Завершающее
-                    </div>
-                </div>
-            </details>
-
-            <!-- ТАЙМЕР -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">◷</span> Таймер
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:TimerEventDefinition">
-                        Начальный
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:TimerEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальный (прерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:TimerEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="false">
-                        Начальный (непрерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:TimerEventDefinition">
-                        Обрабатывающий
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:TimerEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточный (прерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:TimerEventDefinition"
-                         data-cancel-activity="false">
-                        Промежуточный (непрерывающий)
-                    </div>
-                </div>
-            </details>
-
-            <!-- ЭСКАЛАЦИЯ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">▲</span> Эскалация
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальная (прерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="false">
-                        Начальная (непрерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточная (прерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition"
-                         data-cancel-activity="false">
-                        Промежуточная (непрерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition">
-                        Генерирующая
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:EscalationEventDefinition">
-                        Завершающая
-                    </div>
-                </div>
-            </details>
-
-            <!-- УСЛОВНОЕ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">▤</span> Условное
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition">
-                        Начальное
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальное (прерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="false">
-                        Начальное (непрерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition">
-                        Обрабатывающее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточное (прерывающее)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:ConditionalEventDefinition"
-                         data-cancel-activity="false">
-                        Промежуточное (непрерывающее)
-                    </div>
-                </div>
-            </details>
-
-            <!-- ССЫЛКА -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">↪</span> Ссылка
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:LinkEventDefinition">
-                        Обрабатывающая
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:LinkEventDefinition">
-                        Генерирующая
-                    </div>
-                </div>
-            </details>
-
-            <!-- ОШИБКА -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">↯</span> Ошибка
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:ErrorEventDefinition">
-                        Начальная (прерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:ErrorEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточная (прерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:ErrorEventDefinition">
-                        Завершающая
-                    </div>
-                </div>
-            </details>
-
-            <!-- ОТМЕНА -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">✖</span> Отмена
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:CancelEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточная (прерывающая)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:CancelEventDefinition">
-                        Завершающая
-                    </div>
-                </div>
-            </details>
-
-            <!-- КОМПЕНСАЦИЯ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">◀◀</span> Компенсация
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:CompensateEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальная (прерывающая)
-                    </div>
-                    <!--ПРИДУМАТЬ КАК СДЕЛАТЬ ТАК, ЧТОБЫ ФУНКЦИЯ ОСТАЛАСЬ, А КАРТИНКА БЫЛА В СПЛОШНОЙ ЛИНИИ-->
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:CompensateEventDefinition"
-                         data-cancel-activity="false"
-                         data-always-solid="true"
-                         data-marker="unfilled">
-                        Промежуточная
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:CompensateEventDefinition">
-                        Генерирующая
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:CompensateEventDefinition">
-                        Завершающая
-                    </div>
-                </div>
-            </details>
-
-            <!-- СИГНАЛ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">△</span> Сигнал
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:SignalEventDefinition">
-                        Начальный
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:SignalEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="true">
-                        Начальный (прерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:SignalEventDefinition"
-                         data-event-sub-process="true"
-                         data-is-interrupting="false">
-                        Начальный (непрерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:SignalEventDefinition">
-                        Обрабатывающий
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:SignalEventDefinition"
-                         data-cancel-activity="true">
-                        Промежуточный (прерывающий)
-                    </div>
-
-                    <div class="palette-item"
-                         data-element="bpmn:BoundaryEvent"
-                         data-event-definition="bpmn:SignalEventDefinition"
-                         data-cancel-activity="false">
-                        Промежуточный (непрерывающий)
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:SignalEventDefinition">
-                        Генерирующее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:SignalEventDefinition">
-                        Завершающий
-                    </div>
-                </div>
-            </details>
-
-            <!-- СОСТАВНОЕ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">⬠</span> Составное
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:MultipleEventDefinition">
-                        Начальное
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:MultipleEventDefinition">
-                        Промежуточное ловящее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateThrowEvent"
-                         data-event-definition="bpmn:MultipleEventDefinition">
-                        Промежуточное выбрасывающее
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:EndEvent"
-                         data-event-definition="bpmn:MultipleEventDefinition">
-                        Завершающее
-                    </div>
-                </div>
-            </details>
-
-            <!-- ПАРАЛЛЕЛЬНОЕ СОСТАВНОЕ -->
-            <details class="palette-category">
-                <summary>
-                    <span class="icon">✚</span> Параллельное составное
-                </summary>
-                <div class="palette-submenu">
-                    <div class="palette-item"
-                         data-element="bpmn:StartEvent"
-                         data-event-definition="bpmn:ParallelMultipleEventDefinition">
-                        Начальное
-                    </div>
-                    <div class="palette-item"
-                         data-element="bpmn:IntermediateCatchEvent"
-                         data-event-definition="bpmn:ParallelMultipleEventDefinition">
-                        Промежуточное
-                    </div>
-                </div>
-            </details>
-
-            <!-- ОСТАНОВ -->
-            <div class="palette-item"
-                 data-element="bpmn:EndEvent"
-                 data-event-definition="bpmn:TerminateEventDefinition">
-                <span class="icon">⬤</span> Останов
-            </div>
-        </div>
-
-        <div class="palette-group palette-group-activities">
-            <div class="palette-group-header">ЗАДАЧИ</div>
-            <div class="palette-item" data-element="bpmn:Task">
-                <span class="icon">▭</span> Задача исполнителя
-            </div>
-            <div class="palette-item" data-element="bpmn:UserTask">
-                <span class="icon">👤</span> Пользовательская
-            </div>
-            <div class="palette-item" data-element="bpmn:SubProcess">
-                <span class="icon">⊞</span> Подпроцесс
-            </div>
-        </div>
-
-        <div class="palette-group palette-group-gateways">
-            <div class="palette-group-header">ШЛЮЗЫ</div>
-            <div class="palette-item" data-element="bpmn:ExclusiveGateway">
-                <span class="icon">✕</span> Исключающий (XOR)
-            </div>
-            <div class="palette-item" data-element="bpmn:ParallelGateway">
-                <span class="icon">✚</span> Параллельный (AND)
-            </div>
-            <div class="palette-item" data-element="bpmn:InclusiveGateway">
-                <span class="icon">◯</span> Включающий (OR)
-            </div>
-        </div>
+        </details>
 
         <p class="palette-hint">
             💡 Связи создаются перетаскиванием от одного элемента к другому.
@@ -469,10 +201,7 @@
     <aside id="bpmn-properties-panel">
         <h4>Свойства элемента</h4>
         <div id="bpmn-properties-content">
-            <p class="text-muted">
-                Выберите элемент на диаграмме,
-                чтобы изменить его свойства.
-            </p>
+            <p class="text-muted">Выберите элемент на диаграмме, чтобы изменить его свойства.</p>
         </div>
     </aside>
 </div>
@@ -485,7 +214,7 @@
     .bpmn-editor-layout {
         display: flex;
         width: 100%;
-        height: 100vh;
+        height: calc(100vh - 80px);
         overflow: hidden;
         box-sizing: border-box;
     }
@@ -508,20 +237,6 @@
         font-size: 16px;
         font-weight: 600;
         color: #22242a;
-    }
-
-    .palette-group {
-        margin-bottom: 20px;
-    }
-
-    .palette-group-header {
-        font-size: 11px;
-        font-weight: 700;
-        color: #818798;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 8px;
-        padding-left: 4px;
     }
 
     .palette-item {
@@ -550,31 +265,6 @@
             font-size: 16px;
             color: #07c;
         }
-
-    /* Цвета иконок по группам палитры */
-    .palette-group-events .palette-item .icon {
-        color: #239B56;
-    }
-
-    .palette-group-activities .palette-item .icon {
-        color: #2874A6;
-    }
-
-    .palette-group-gateways .palette-item .icon {
-        color: #D4AC0D;
-    }
-
-    .palette-group-events .palette-group-header {
-        color: #1E8449;
-    }
-
-    .palette-group-activities .palette-group-header {
-        color: #21618C;
-    }
-
-    .palette-group-gateways .palette-group-header {
-        color: #B7950B;
-    }
 
     .palette-hint {
         margin-top: 24px;
@@ -646,22 +336,23 @@
 
     /* 5. КАТЕГОРИИ СОБЫТИЙ (<details>) */
     .palette-category {
-        margin-bottom: 4px;
+        margin-bottom: 2px;
         border-radius: 5px;
-        overflow: hidden;
     }
 
+        /* Общие стили для ВСЕХ заголовков (и главных, и вложенных) */
         .palette-category summary {
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 8px 10px;
+            gap: 8px;
+            padding: 6px 8px;
             cursor: pointer;
             list-style: none;
-            font-size: 14px;
-            color: #505562;
             border-radius: 4px;
             transition: background 0.15s;
+            font-size: 14px; /* Такой же, как у palette-item */
+            color: #505562;
+            font-weight: 400; /* Обычный вес, как у пунктов */
         }
 
             .palette-category summary::-webkit-details-marker {
@@ -672,7 +363,7 @@
                 content: '+';
                 margin-left: auto;
                 color: #818798;
-                font-size: 17px;
+                font-size: 15px;
             }
 
         .palette-category[open] > summary::after {
@@ -681,31 +372,89 @@
 
         .palette-category summary:hover {
             background: #f1f2f4;
-            color: #239B56;
         }
 
         .palette-category summary .icon {
             display: inline-flex;
-            width: 24px;
+            width: 20px;
             justify-content: center;
-            color: #239B56;
-            font-size: 17px;
+            font-size: 16px;
         }
 
+    /* Подменю (отступы и линия) */
     .palette-submenu {
-        margin: 2px 0 8px 17px;
-        padding-left: 10px;
+        margin: 1px 0 4px 12px;
+        padding-left: 8px;
         border-left: 2px solid #e0e3e9;
     }
 
+        /* Элементы внутри подменю (такие же, как обычные пункты) */
         .palette-submenu .palette-item {
-            padding: 7px 8px;
-            font-size: 12px;
-            line-height: 1.4;
+            padding: 6px 8px;
+            font-size: 14px;
+            line-height: 1.3;
             border-radius: 4px;
+            margin-bottom: 1px;
         }
 
-    .palette-group-events > .palette-item {
-        margin-bottom: 3px;
+    /* --- ЦВЕТОВЫЕ СХЕМЫ ДЛЯ ГРУПП (только цвет, без размера шрифта) --- */
+
+    /* 1. ЗЕЛЕНЫЕ (СОБЫТИЯ) */
+    .group-events > summary {
+        color: #1E8449;
+        text-transform: uppercase;
+    }
+
+        .group-events > summary .icon,
+        .group-events > summary::after {
+            color: #1E8449;
+        }
+
+    .group-events .palette-submenu .palette-item .icon,
+    .group-events .palette-category summary .icon,
+    .group-events .palette-category summary::after {
+        color: #239B56;
+    }
+
+    /* 2. СИНИЕ (ЗАДАЧИ) */
+    .group-tasks > summary {
+        color: #21618C;
+        text-transform: uppercase;
+    }
+
+        .group-tasks > summary .icon,
+        .group-tasks > summary::after {
+            color: #21618C;
+        }
+
+    .group-tasks .palette-submenu .palette-item .icon {
+        color: #2874A6;
+    }
+
+    /* 3. ОРАНЖЕВЫЕ (ШЛЮЗЫ) */
+    .group-gateways > summary {
+        color: #B7950B;
+        text-transform: uppercase;
+    }
+
+        .group-gateways > summary .icon,
+        .group-gateways > summary::after {
+            color: #B7950B;
+        }
+
+    .group-gateways .palette-submenu .palette-item .icon {
+        color: #D4AC0D;
+    }
+
+    /* Оранжевая подсветка ошибок шлюзов */
+    .bpr-gateway-alert {
+        background: #FDEBD0;
+        border: 1px solid #E67E22;
+        border-radius: 6px;
+        padding: 10px 12px;
+        margin-bottom: 14px;
+        font-size: 13px;
+        color: #A04000;
+        line-height: 1.5;
     }
 </style>

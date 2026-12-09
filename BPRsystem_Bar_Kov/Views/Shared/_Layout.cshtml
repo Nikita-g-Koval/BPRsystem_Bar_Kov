@@ -11,62 +11,62 @@
 </head>
 <body>
     <!-- ЛЕВАЯ ПАНЕЛЬ (SIDEBAR) -->
-    <aside class="sidebar">
-        <!-- Логотип и название -->
-        <div class="sidebar-header">
-            <div class="logo-icon">
-                <img src="~/images/logomini.png" alt="Логотип" class="sidebar-logo-img" />
-            </div>
-            <div class="logo-text">
-                <span class="title">Репроцесс</span>
-                <span class="subtitle">BPMN-платформа</span>
-            </div>
-        </div>
-
-        <!-- Меню -->
-        <div class="sidebar-menu">
-            <div class="menu-group">
-                <div class="menu-title">БИБЛИОТЕКА</div>
-                <a href="@Url.Action("Index", "Home")" class="menu-item active">
-                    <i class="bi bi-grid"></i>
-                    <span>Редактор схем</span>
-                </a>
-                <a href="#" class="menu-item">
-                    <i class="bi bi-pentagon"></i>
-                    <span>Каталог процессов</span>
-                </a>
-                <a href="#" class="menu-item">
-                    <i class="bi bi-bar-chart-steps"></i>
-                    <span>Анализ и реинжиниринг</span>
-                </a>
+        <aside class="sidebar">
+            <!-- Шапка -->
+            <div class="sidebar-header">
+                <div class="logo-icon">
+                    <img src="~/images/logomini.png" alt="Логотип" class="sidebar-logo-img" />
+                </div>
+                <div class="logo-text">
+                    <span class="title">Репроцесс</span>
+                    <span class="subtitle">BPMN-платформа</span>
+                </div>
             </div>
 
-            <div class="menu-group">
-                <div class="menu-title">УПРАВЛЕНИЕ</div>
-                <a href="#" class="menu-item">
-                    <i class="bi bi-book"></i>
-                    <span>Справочники</span>
-                </a>
-                <a href="#" class="menu-item">
-                    <i class="bi bi-people"></i>
-                    <span>Роли и участники</span>
-                </a>
-                <a href="#" class="menu-item">
-                    <i class="bi bi-speedometer2"></i>
-                    <span>Метрики процессов</span>
-                </a>
-            </div>
-        </div>
+            <!-- Меню -->
+            <div class="sidebar-menu">
+                <div class="menu-group">
+                    <div class="menu-title">БИБЛИОТЕКА</div>
+                    <a href="@Url.Action("Index", "Home")" class="menu-item active">
+                        <i class="bi bi-grid"></i>
+                        <span class="menu-text">Редактор схем</span>
+                    </a>
+                    <a href="#" class="menu-item">
+                        <i class="bi bi-pentagon"></i>
+                        <span class="menu-text">Каталог процессов</span>
+                    </a>
+                    <a href="#" class="menu-item">
+                        <i class="bi bi-bar-chart-steps"></i>
+                        <span class="menu-text">Анализ и реинжиниринг</span>
+                    </a>
+                </div>
 
-        <!-- Профиль пользователя (внизу) -->
-        <div class="sidebar-footer">
-            <div class="avatar">АБ</div>
-            <div class="user-info">
-                <span class="user-name">ФИО</span>
-                <span class="user-role">Должность</span>
+                <div class="menu-group">
+                    <div class="menu-title">УПРАВЛЕНИЕ</div>
+                    <a href="#" class="menu-item">
+                        <i class="bi bi-book"></i>
+                        <span class="menu-text">Справочники</span>
+                    </a>
+                    <a href="#" class="menu-item">
+                        <i class="bi bi-people"></i>
+                        <span class="menu-text">Роли и участники</span>
+                    </a>
+                    <a href="#" class="menu-item">
+                        <i class="bi bi-speedometer2"></i>
+                        <span class="menu-text">Метрики процессов</span>
+                    </a>
+                </div>
             </div>
-        </div>
-    </aside>
+
+            <!-- Подвал -->
+            <div class="sidebar-footer">
+                <div class="avatar">АБ</div>
+                <div class="user-info">
+                    <span class="user-name">ФИО</span>
+                    <span class="user-role">Должность</span>
+                </div>
+            </div>
+        </aside>
 
     <!-- ПРАВАЯ ЧАСТЬ (КОНТЕНТ) -->
     <div class="main-content">
