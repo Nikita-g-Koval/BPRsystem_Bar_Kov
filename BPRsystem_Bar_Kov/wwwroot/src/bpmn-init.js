@@ -390,55 +390,49 @@ initializeBpmn();
 // Сохранение схемы в базу данных
 const diagramNameInput = document.getElementById('diagram-name-input');
 const saveBtn = document.getElementById('save-btn');
+const saveVersionBtn = document.getElementById('save-version-btn');
 
+// Обновление уже имеющейся схемы
 if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
         try {
-            // 1. Получаем XML из редактора
+            // Получаем XML из редактора
             const { xml } = await bpmnModeler.saveXML({ format: true });
 
-            const name = diagramNameInput.value.trim();
+            let name = diagramNameInput.value.trim();
             if (!name) {
                 alert("Введите название схемы");
                 return;
             }
 
-            // Проверка, есть ли уже схема с таким именем в списке
-            const existingOptions = Array.from(diagramSelect.options);
-            const isDuplicate = existingOptions.some(option => {
-                // option.textContent содержит "Имя (дата)", поэтому проверяем начало строки
-                return option.value !== "" && option.textContent.startsWith(name + " (");
-            });
-
-            if (isDuplicate) {
-                const confirmSave = confirm(`Схема с именем "${name}" уже существует. Вы уверены, что хотите сохранить еще одну?`);
-                if (!confirmSave) {
-                    return; // Прерываем сохранение, если пользователь нажал "Отмена"
-                }
+            // Текущая выбранная схема(может отсутствовать)
+            const selectedId = diagramSelect.value; 
+            if (!selectedId) {
+                alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"")
+                return;
             }
-            
-            // 2. Данные для отправки
+
             const data = {
                 name: name,
                 xml: xml
             };
-
-            // 3. Отправляем POST-запрос на наш C# контроллер
-            const response = await fetch('/api/process/save', {
-                method: 'POST',
+            
+            // Отправляем POST-запрос на наш C# контроллер
+            const response = await fetch(`/api/process/${selectedId}`, {
+                method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(data)
             });
 
-            // 4. Обрабатываем ответ
+            // Обрабатываем ответ
             if (response.ok) {
                 const result = await response.json();
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
-                await loadDiagramList();
-                diagramNameInput.value = ''; // Очистка инпута
+                await loadDiagramList(); // Обновление списка
                 console.log("Ответ сервера:", result);
+
             } else {
                 const errorText = await response.text();
                 console.error("Ошибка сервера:", errorText);
@@ -447,6 +441,74 @@ if (saveBtn) {
         } catch (err) {
             console.error('Ошибка при отправке:', err);
             alert("Произошла ошибка при отправке схемы.");
+        }
+    });
+}
+
+// Создание новой схемы
+document.getElementById('create-new-btn').addEventListener('click', async () => {
+    try {
+        const { xml } = await bpmnModeler.saveXML({ format: true });
+        let name = diagramNameInput.value.trim();
+        if (!name) {
+            alert("Введите название схемы");
+            return;
+        }
+
+        const response = await fetch('/api/process/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name, xml: xml }) // parentId отсутствует
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            alert("Новая схема создана!");
+            await loadDiagramList();
+            diagramSelect.value = result.id; // Выделяем новую схему в списке
+        }
+    } catch (err) { console.error(err); }
+});
+
+// Сохранение новой версии уже существующей схемы
+if (saveVersionBtn) {
+    saveVersionBtn.addEventListener('click', async () => {
+
+        // Получение id выбранной схемы из выпадающего списка
+        const selectedId = diagramSelect.value; 
+
+        if (!selectedId) {
+            alert("Сначала выберите схему из списка, чтобы создать её версию.");
+            return;
+        }
+
+        try {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            const name = diagramNameInput.value.trim() || "Без названия";
+
+            const data = {
+                name: name,
+                xml: xml,
+                parentId: selectedId // <--- Ссылаемся на текущую версию
+            };
+
+            const response = await fetch('/api/process/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                alert(`Создана версия ${result.version}!`);
+                await loadDiagramList(); // Обновляем список
+
+                // Выделяем новую версию в списке
+                diagramSelect.value = result.id; 
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Не удалось создать версию.");
         }
     });
 }
@@ -476,7 +538,7 @@ async function loadDiagramList() {
             option.value = item.id;
             // Форматируем дату для красоты
             const date = new Date(item.createdAt).toLocaleString();
-            option.textContent = `${item.name} (${date})`;
+            option.textContent = `${item.name} V${item.version} (${date})`;
             diagramSelect.appendChild(option);
         });
     } catch (error) {
@@ -523,6 +585,7 @@ if (deleteBtn) {
             await bpmnModeler.createDiagram();
             // Обновить список схем в выпадающем меню
             await loadDiagramList();
+            diagramNameInput.value = ''; // Очистка инпута с именем схемы
 
             console.log("Схема успешно удалена!");
         } catch (err) {
@@ -537,6 +600,7 @@ if (deleteBtn) {
 if (diagramSelect) {
     diagramSelect.addEventListener('change', async (e) => {
         const id = e.target.value;
+
         if (!id) return; // Если выбрана заглушка — ничего не делаем
 
         try {
@@ -548,7 +612,7 @@ if (diagramSelect) {
             // Загружаем XML в редактор
             await loadDiagram(process.bpmnXml);
 
-            diagramNameInput.value = process.name;
+            diagramNameInput.value = process.name; // Подставляние имени
 
         } catch (error) {
             console.error('Ошибка загрузки схемы:', error);
