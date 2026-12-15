@@ -129,8 +129,12 @@ ViewData["Title"] = "Редактор";
                     <summary><span class="icon">⬠</span> Составное</summary>
                     <div class="palette-submenu">
                         <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MultipleEventDefinition">Начальное</div>
-                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:MultipleEventDefinition">Промежуточное ловящее</div>
-                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:MultipleEventDefinition">Промежуточное выбрасывающее</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MultipleEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:MultipleEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальное (непрерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:MultipleEventDefinition">Обрабатывающее</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:MultipleEventDefinition" data-cancel-activity="true">Промежуточное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:MultipleEventDefinition" data-cancel-activity="false">Промежуточное (непрерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:IntermediateThrowEvent" data-event-definition="bpmn:MultipleEventDefinition">Генерирующее</div>
                         <div class="palette-item" data-element="bpmn:EndEvent" data-event-definition="bpmn:MultipleEventDefinition">Завершающее</div>
                     </div>
                 </details>
@@ -139,7 +143,11 @@ ViewData["Title"] = "Редактор";
                     <summary><span class="icon">✚</span> Параллельное составное</summary>
                     <div class="palette-submenu">
                         <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition">Начальное</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition" data-event-sub-process="true" data-is-interrupting="true">Начальное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:StartEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition" data-event-sub-process="true" data-is-interrupting="false">Начальное (непрерывающее)</div>
                         <div class="palette-item" data-element="bpmn:IntermediateCatchEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition">Промежуточное</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition" data-cancel-activity="true">Промежуточное (прерывающее)</div>
+                        <div class="palette-item" data-element="bpmn:BoundaryEvent" data-event-definition="bpmn:ParallelMultipleEventDefinition" data-cancel-activity="false">Промежуточное (непрерывающее)</div>
                     </div>
                 </details>
             </div>
@@ -149,7 +157,15 @@ ViewData["Title"] = "Редактор";
         <details class="palette-category group-tasks">
             <summary>ДЕЙСТВИЯ</summary>
             <div class="palette-submenu">
-
+                <div class="palette-item" data-element="bpmn:CallActivity">
+                    <span class="icon">▣</span> Вызов
+                </div>
+                <div class="palette-item" data-element="bpmn:SubProcess" data-triggered-by-event="true">
+                    <span class="icon">░</span> Событийный подпроцесс
+                </div>
+                <div class="palette-item" data-element="bpmn:Transaction">
+                    <span class="icon">▭</span> Транзакция
+                </div>
                 <!-- Подкатегория: ЗАДАЧА -->
                 <details class="palette-category">
                     <summary>Задача</summary>
@@ -177,13 +193,8 @@ ViewData["Title"] = "Редактор";
                         </div>
                     </div>
                 </details>
-                <div class="palette-item" data-element="bpmn:UserTask">
-                    <span class="icon">👤</span> Пользовательская
                 </div>
-                <div class="palette-item" data-element="bpmn:SubProcess">
-                    <span class="icon">⊞</span> Подпроцесс
-                </div>
-            </div>
+                
         </details>
 
         <!-- ГРУППА 3: ШЛЮЗЫ -->
@@ -214,10 +225,34 @@ ViewData["Title"] = "Редактор";
             </div>
         </details>
 
+        <!-- ГРУППА 4: ДАННЫЕ -->
+        <details class="palette-category group-data">
+            <summary>ДАННЫЕ</summary>
+            <div class="palette-submenu">
+                <div class="palette-submenu">
+                    <div class="palette-item" data-element="bpmn:DataObjectReference" data-data-role="input">
+                        <span class="icon">⤵</span> Входные данные
+                    </div>
+                    <div class="palette-item" data-element="bpmn:DataObjectReference" data-data-role="output">
+                        <span class="icon">⤴</span> Выходные данные
+                    </div>
+                <div class="palette-item" data-element="bpmn:DataObjectReference">
+                    <span class="icon">▭</span> Объект данных
+                </div>
+                <div class="palette-item" data-element="bpmn:DataObjectReference" data-is-collection="true">
+                    <span class="icon">▥</span> Коллекция объектов данных
+                </div>
+                <div class="palette-item" data-element="bpmn:DataStoreReference">
+                    <span class="icon">⛁</span> Хранилище данных
+                </div>
+            </div>
+        </details>
+
         <p class="palette-hint">
             💡 Связи создаются перетаскиванием от одного элемента к другому.
         </p>
     </aside>
+
 
     <!-- ХОЛСТ -->
     <div id="bpmn-container"></div>
@@ -482,4 +517,29 @@ ViewData["Title"] = "Редактор";
         color: #A04000;
         line-height: 1.5;
     }
+        /* Стили для чекбоксов в панели свойств */
+        .checkbox-field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+    
+            .checkbox-field input[type="checkbox"] {
+                width: 16px;
+                height: 16px;
+                margin: 0;
+                cursor: pointer;
+                accent-color: #07c; /* Цвет галочки */
+            }
+    
+            .checkbox-field label {
+                margin: 0;
+                font-weight: normal;
+                font-size: 13px;
+                cursor: pointer;
+            }
+        .bjs-drilldown {
+            display: none !important;
+        }
 </style>
