@@ -7,6 +7,7 @@ export default defineConfig({
     base: '/dist/',
 
     build: {
+		sourcemap: true,
         outDir: path.resolve(__dirname, 'wwwroot/dist'),
         emptyOutDir: true,
 
