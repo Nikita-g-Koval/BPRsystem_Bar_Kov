@@ -8,11 +8,23 @@ namespace BPRsystem_Bar_Kov.Data
         {
         }
 
-        // Таблицы в базе данных (ваши модели)
+        // Таблицы в базе данных
         public DbSet<User> Users { get; set; }
         public DbSet<Company> Companies { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<CompanyUser> CompanyUsers { get; set; }
         public DbSet<ProcessModel> ProcessModels { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // Настройка связи родитель-потомок
+            modelBuilder.Entity<ProcessModel>()
+                .HasOne(p => p.Parent)          // У схемы есть ОДИН родитель
+                .WithMany()                     // У родителя может быть МНОГО детей
+                .HasForeignKey(p => p.ParentId) // Внешний ключ
+                .OnDelete(DeleteBehavior.SetNull); // <--- ПРИ УДАЛЕНИИ РОДИТЕЛЯ СТАВИМ NULL ВО ВНЕШНИЙ КЛЮЧ
+        }
     }
 }

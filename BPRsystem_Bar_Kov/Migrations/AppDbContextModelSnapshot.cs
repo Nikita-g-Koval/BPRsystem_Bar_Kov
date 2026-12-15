@@ -102,7 +102,15 @@ namespace BPRsystem_Bar_Kov.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
 
                     b.ToTable("ProcessModels");
                 });
@@ -194,6 +202,16 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessModel", b =>
+                {
+                    b.HasOne("BPRsystem_Bar_Kov.Models.ProcessModel", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.User", b =>

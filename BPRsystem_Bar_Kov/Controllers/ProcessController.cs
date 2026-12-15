@@ -24,17 +24,50 @@ namespace BPRsystem_Bar_Kov.Controllers
             if (request == null || string.IsNullOrEmpty(request.Xml))
                 return BadRequest("XML не может быть пустым");
 
+            int newVersion = 1;
+
+            // Если это новая версия существующей схемы
+            if (request.ParentId is long parentId)
+            {
+                var parent = await _context.ProcessModels.FindAsync(parentId);
+                if (parent != null) { newVersion = parent.Version + 1; }
+                else { return NotFound("Родительская схема не найдена. Невозможно создать версию."); }
+            }
+
             var process = new ProcessModel
             {
                 Name = request.Name ?? "Новый процесс",
                 BpmnXml = request.Xml,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Version = newVersion,
+                ParentId = request.ParentId // Ссылка на родителя
             };
 
             _context.ProcessModels.Add(process);
             await _context.SaveChangesAsync();
 
-            return Ok(new { Message = "Схема успешно сохранена!", Id = process.Id });
+            return Ok(new { Message = "Схема успешно сохранена!", Id = process.Id, Version = process.Version });
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateDiagram(long id, [FromBody] SaveDiagramRequest request)
+        {
+            if (request == null || string.IsNullOrEmpty(request.Xml))
+                return BadRequest("XML не может быть пустым");
+
+            // Поиск схемы по ID
+            var process = await _context.ProcessModels.FindAsync(id);
+            if (process == null) return NotFound("Схема не найдена");
+
+            // Обновление данных (версию и ParentId НЕ трогаем, т.к. это НЕ новая версия)
+            process.Name = request.Name ?? process.Name;
+            process.BpmnXml = request.Xml;
+
+            // Сохраняем изменения в базе
+            _context.ProcessModels.Update(process);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { Message = "Схема успешно обновлена!", Id = process.Id });
         }
 
         // Получение списка всех схем (без XML)
@@ -42,7 +75,7 @@ namespace BPRsystem_Bar_Kov.Controllers
         public async Task<IActionResult> GetDiagramList()
         {
             var list = await _context.ProcessModels
-                .Select(p => new { p.Id, p.Name, p.CreatedAt })
+                .Select(p => new { p.Id, p.Name, p.CreatedAt, p.Version, p.ParentId })
                 .OrderByDescending(p => p.CreatedAt) // Сначала новые
                 .ToListAsync();
             return Ok(list);
@@ -74,5 +107,8 @@ namespace BPRsystem_Bar_Kov.Controllers
     {
         public string Xml { get; set; }
         public string? Name { get; set; }
+
+        // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
+        public long? ParentId { get; set; }
     }
 }
