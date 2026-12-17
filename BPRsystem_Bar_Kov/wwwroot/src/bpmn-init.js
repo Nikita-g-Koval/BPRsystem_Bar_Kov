@@ -6,6 +6,13 @@ import bprDescriptor from './bpr-descriptor.json';
 import { validateAllGateways, validateGateway } from './bpmn-gateway-rules.js';
 import CustomPaletteProvider from './custom-palette.js';
 
+// Пустой провайдер — отключает стандартную палитру bpmn-js
+function EmptyPaletteProvider() {}
+EmptyPaletteProvider.$inject = ['palette'];
+EmptyPaletteProvider.prototype.getPaletteEntries = function () {
+    return {};
+};
+
 const bpmnModeler = new BpmnModeler({
     container: '#bpmn-container',
     moddleExtensions: {
@@ -13,6 +20,7 @@ const bpmnModeler = new BpmnModeler({
     },
     additionalModules: [
         {
+            paletteProvider: ['type', EmptyPaletteProvider],
             __init__: ['customPaletteProvider'],
             customPaletteProvider: ['type', CustomPaletteProvider]
         }
