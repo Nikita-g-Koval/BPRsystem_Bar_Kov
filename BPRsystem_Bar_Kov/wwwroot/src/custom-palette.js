@@ -1,13 +1,22 @@
-
 export default function CustomPaletteProvider(
     palette,
     create,
     elementFactory,
-    translate
+    translate,
+    moddle,
+    handTool,
+    lassoTool,
+    spaceTool,
+    globalConnect
 ) {
     this.create = create;
     this.elementFactory = elementFactory;
     this.translate = translate;
+    this.moddle = moddle;
+    this.handTool = handTool;
+    this.lassoTool = lassoTool;
+    this.spaceTool = spaceTool;
+    this.globalConnect = globalConnect;
 
     palette.registerProvider(this);
 }
@@ -16,23 +25,82 @@ CustomPaletteProvider.$inject = [
     'palette',
     'create',
     'elementFactory',
-    'translate'
+    'translate',
+    'moddle',
+    'handTool',
+    'lassoTool',
+    'spaceTool',
+    'globalConnect'
 ];
 
 CustomPaletteProvider.prototype.getPaletteEntries = function () {
     const create = this.create;
     const elementFactory = this.elementFactory;
     const translate = this.translate;
+    const moddle = this.moddle;
+    const handTool = this.handTool;
+    const lassoTool = this.lassoTool;
+    const spaceTool = this.spaceTool;
+    const globalConnect = this.globalConnect;
 
-    // Универсальная функция создания элемента
+    // ======================
+    // Фабрика действий палитры
+    // ======================
     function createAction(type, icon, title, options = {}) {
         function createElement(event) {
-            const shape = elementFactory.createShape({
-                type,
-                ...options
-            });
+            // --- Пул ---
+            if (type === 'bpmn:Participant') {
+                const shape = elementFactory.createParticipantShape({
+                    type: 'bpmn:Participant',
+                    isExpanded: options.isExpanded !== false
+                });
+                create.start(event, shape);
+                return;
+            }
 
-            create.start(event, shape);
+            let businessObject = null;
+
+            // --- События с eventDefinition ---
+            if (options.eventDefinitionType) {
+                businessObject = moddle.create(type, {});
+                const def = moddle.create(options.eventDefinitionType, {});
+                def.$parent = businessObject;
+                businessObject.eventDefinitions = [def];
+            }
+
+            // --- DataObjectReference ---
+            if (type === 'bpmn:DataObjectReference') {
+                const dataObject = moddle.create('bpmn:DataObject', {
+                    isCollection: !!options.isCollection
+                });
+                businessObject = moddle.create('bpmn:DataObjectReference', {
+                    dataObjectRef: dataObject
+                });
+            }
+
+            // --- DataStoreReference ---
+            if (type === 'bpmn:DataStoreReference') {
+                const dataStore = moddle.create('bpmn:DataStore', {});
+                businessObject = moddle.create('bpmn:DataStoreReference', {
+                    dataStoreRef: dataStore
+                });
+            }
+
+            // --- Создание shape ---
+            if (businessObject) {
+                const shape = elementFactory.createShape({
+                    type: businessObject.$type,
+                    businessObject: businessObject,
+                    isExpanded: options.isExpanded
+                });
+                create.start(event, shape);
+            } else {
+                const shape = elementFactory.createShape({
+                    type,
+                    isExpanded: options.isExpanded
+                });
+                create.start(event, shape);
+            }
         }
 
         return {
@@ -46,8 +114,61 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
         };
     }
 
+    // ======================
+    // Записи палитры
+    // ======================
     return {
-        // СОБЫТИЯ
+        // ИНСТРУМЕНТЫ (group: 'tools') 
+        'hand-tool': {
+            group: 'tools',
+            className: 'bpmn-icon-hand-tool',
+            title: translate('Рука (панорамирование) H'),
+            action: {
+                click: function (event) {
+                    handTool.activateHand(event);
+                }
+            }
+        },
+
+        'lasso-tool': {
+            group: 'tools',
+            className: 'bpmn-icon-lasso-tool',
+            title: translate('Лассо (выделение) L'),
+            action: {
+                click: function (event) {
+                    lassoTool.activateSelection(event);
+                }
+            }
+        },
+
+        'space-tool': {
+            group: 'tools',
+            className: 'bpmn-icon-space-tool',
+            title: translate('Перемещение холста S'),
+            action: {
+                click: function (event) {
+                    spaceTool.activateSelection(event);
+                }
+            }
+        },
+
+        'global-connect-tool': {
+            group: 'tools',
+            className: 'bpmn-icon-connection-multi',
+            title: translate('Глобальная связь C'),
+            action: {
+                click: function (event) {
+                    globalConnect.toggle(event);
+                }
+            }
+        },
+
+        'tool-separator': {
+            group: 'tools',
+            separator: true
+        },
+
+        // СОБЫТИЯ (group: 'event')
         'create.start-event': {
             ...createAction(
                 'bpmn:StartEvent',
@@ -91,7 +212,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ЗАДАЧИ
+        // ЗАДАЧИ (group: 'activity')
         'create.task': createAction(
             'bpmn:Task',
             'bpmn-icon-task',
@@ -134,7 +255,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ШЛЮЗЫ
+        // ШЛЮЗЫ (group: 'gateway')
         'create.exclusive-gateway': {
             ...createAction(
                 'bpmn:ExclusiveGateway',
@@ -176,7 +297,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ
+        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ (group: 'data')
         'create.data-object': {
             ...createAction(
                 'bpmn:DataObjectReference',
@@ -213,7 +334,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'data'
         },
 
-        // ПУЛ
+        // СОВМЕСТНАЯ РАБОТА (group: 'collaboration')
         'create.participant': {
             ...createAction(
                 'bpmn:Participant',
