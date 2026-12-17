@@ -4,12 +4,19 @@ import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
 
 import bprDescriptor from './bpr-descriptor.json';
 import { validateAllGateways, validateGateway } from './bpmn-gateway-rules.js';
+import CustomPaletteProvider from './custom-palette.js';
 
 const bpmnModeler = new BpmnModeler({
     container: '#bpmn-container',
     moddleExtensions: {
         bpr: bprDescriptor
-    }
+    },
+    additionalModules: [
+        {
+            __init__: ['customPaletteProvider'],
+            customPaletteProvider: ['type', CustomPaletteProvider]
+        }
+    ]
 });
 
 window.bpmnModeler = bpmnModeler;
@@ -21,6 +28,28 @@ const propertiesContent = document.getElementById('bpmn-properties-content');
 const eventBus = bpmnModeler.get('eventBus');
 const overlays = bpmnModeler.get('overlays');
 
+
+
+const diagramNameInput = document.getElementById('diagram-name-input');
+const saveBtn = document.getElementById('save-btn');
+const saveVersionBtn = document.getElementById('save-version-btn');
+const createNewBtn = document.getElementById('create-new-btn');
+const deleteBtn = document.getElementById('delete-btn');
+const diagramSelect = document.getElementById('diagram-select');
+
+
+function runFullRecolor() {
+    applyAllColors();
+    applyAllNonInterruptingStyles();
+    highlightInvalidGateways();
+}
+
+function scheduleFullRecolor() {
+    setTimeout(runFullRecolor, 0);
+    setTimeout(runFullRecolor, 100);
+    setTimeout(runFullRecolor, 300);
+}
+
 // ======================
 // Автоматическая раскраска по типу
 // ======================
@@ -30,8 +59,16 @@ const BPMN_COLORS = {
     activities: { fill: '#D6EAF8', stroke: '#2874A6' },
     gateways: { fill: '#FCF3CF', stroke: '#D4AC0D' },
     data: { fill: '#E8DAEF', stroke: '#884EA0' },
-    flows: { stroke: '#566573' }
+    flows: { stroke: '#566573' },
+    pools: { fill: '#F8F9F9', stroke: '#566573' }
 };
+
+function isContainerElement(element) {
+    return !!(element && element.businessObject && (
+        element.businessObject.$instanceOf('bpmn:Participant') ||
+        element.businessObject.$instanceOf('bpmn:Lane')
+    ));
+}
 
 function getElementColor(element) {
     if (!element || !element.businessObject || element.labelTarget) return null;
@@ -44,21 +81,77 @@ function getElementColor(element) {
         bo.$instanceOf('bpmn:DataStoreReference') ||
         bo.$instanceOf('bpmn:TextAnnotation')) return BPMN_COLORS.data;
     if (bo.$instanceOf('bpmn:SequenceFlow') || bo.$instanceOf('bpmn:MessageFlow')) return BPMN_COLORS.flows;
+    if (bo.$instanceOf('bpmn:Participant') || bo.$instanceOf('bpmn:Lane')) return BPMN_COLORS.pools;
+
     return null;
 }
 
 function applyElementColor(element) {
+    if (!element || element.labelTarget) return;
+    if (element.type === 'label') return;
+    if (!element.businessObject) return;
+
     const colors = getElementColor(element);
-    if (colors) modeling.setColor(element, colors);
+    if (!colors) return;
+
+    if (!element.businessObject.di) {
+        try {
+            const diType = element.waypoints
+                ? 'bpmndi:BPMNEdge'
+                : 'bpmndi:BPMNShape';
+
+            const di = moddle.create(diType, {});
+            element.businessObject.di = di;
+            di.$parent = element.businessObject;
+
+            if (element.parent && element.parent.businessObject &&
+                element.parent.businessObject.$instanceOf('bpmndi:BPMNDiagram')) {
+            }
+        } catch (e) {
+            console.warn('Не удалось создать di для', element.id, element.type, e);
+        }
+    }
+
+    try {
+        modeling.setColor(element, colors);
+    } catch (e) {
+        console.error('setColor failed for', element.id, element.type, e);
+    }
 }
 
 function applyAllColors() {
-    elementRegistry.forEach(element => applyElementColor(element));
+    const nonContainers = [];
+    const containers = [];
+
+    elementRegistry.forEach(element => {
+        if (!element || element.labelTarget) return;
+        if (element.type === 'label') return;
+        if (!element.businessObject) return;
+
+        if (isContainerElement(element)) {
+            containers.push(element);
+        } else {
+            nonContainers.push(element);
+        }
+    });
+
+    // 1. Сначала окрашиваем пулы и дорожки
+    containers.forEach(el => applyElementColor(el));
+
+    // 2. Затем окрашиваем все остальные нотации
+    nonContainers.forEach(el => applyElementColor(el));
 }
 
-bpmnModeler.on('shape.added', event => setTimeout(() => applyElementColor(event.element), 0));
-bpmnModeler.on('connection.added', event => setTimeout(() => applyElementColor(event.element), 0));
-bpmnModeler.on('import.done', () => applyAllColors());
+bpmnModeler.on('shape.added', event => {
+    const el = event.element;
+    if (!el || !el.businessObject) return;
+
+    scheduleFullRecolor(isContainerElement(el));
+
+});
+
+bpmnModeler.on('connection.added', () => scheduleFullRecolor());
+bpmnModeler.on('import.done', () => scheduleFullRecolor());
 
 // ======================
 // Overlay-стрелки для входных/выходных данных
@@ -102,24 +195,7 @@ bpmnModeler.on('import.done', () => {
     ).forEach(restoreDataRoleOverlay);
 });
 
-// ======================
-// Составные события (Multiple / ParallelMultiple)
-// ======================
-// В BPMN 2.0 нет типов MultipleEventDefinition / ParallelMultipleEventDefinition.
-// "Составное событие" — это обычное событие, у которого в массиве eventDefinitions
-// лежит несколько стандартных EventDefinition (минимум 2).
-// "Параллельное составное" — то же самое + булев атрибут parallelMultiple = true
-// на самом событии (StartEvent / IntermediateCatchEvent / BoundaryEvent).
-// ВАЖНО: параллельное составное может быть только ловящим (catching).
-// Оно не может быть IntermediateThrowEvent или EndEvent.
 
-const MULTIPLE_EVENT_MARKERS = [
-    'bpmn:MultipleEventDefinition',
-    'bpmn:ParallelMultipleEventDefinition'
-];
-
-// Стандартные EventDefinition, которые можно вкладывать в составное событие.
-// catching/throwing — для фильтрации в редакторе свойств.
 const INNER_EVENT_DEFINITIONS = [
     { type: 'bpmn:MessageEventDefinition', label: 'Сообщение', catching: true, throwing: false },
     { type: 'bpmn:TimerEventDefinition', label: 'Таймер', catching: true, throwing: false },
@@ -131,9 +207,6 @@ const INNER_EVENT_DEFINITIONS = [
     { type: 'bpmn:LinkEventDefinition', label: 'Ссылка', catching: true, throwing: true }
 ];
 
-/**
- * Является ли событие "составным" (несколько eventDefinitions или parallelMultiple).
- */
 function isMultipleEvent(businessObject) {
     if (!businessObject || !businessObject.$instanceOf('bpmn:Event')) return false;
     const defs = businessObject.eventDefinitions || [];
@@ -144,10 +217,6 @@ function isParallelMultipleEvent(businessObject) {
     return !!(businessObject && businessObject.parallelMultiple === true);
 }
 
-/**
- * Может ли событие быть параллельным составным.
- * Только ловящие типы: StartEvent, IntermediateCatchEvent, BoundaryEvent.
- */
 function canBeParallelMultiple(element) {
     if (!element || !element.businessObject) return false;
     const bo = element.businessObject;
@@ -156,36 +225,6 @@ function canBeParallelMultiple(element) {
         bo.$instanceOf('bpmn:BoundaryEvent');
 }
 
-/**
- * Создаёт businessObject для составного события.
- * ВАЖНО: без обёртки MultipleEventDefinition — просто несколько стандартных
- * EventDefinition в массиве eventDefinitions + $parent для каждого.
- */
-function createMultipleEventBusinessObject(type, isParallel) {
-    const bo = moddle.create(type, {});
-
-    const innerDefs = [
-        moddle.create('bpmn:MessageEventDefinition'),
-        moddle.create('bpmn:TimerEventDefinition')
-    ];
-
-    // Ключевой момент: $parent обязателен, иначе moddle не сериализует в XML
-    innerDefs.forEach(def => {
-        def.$parent = bo;
-    });
-
-    bo.eventDefinitions = innerDefs;
-
-    if (isParallel) {
-        bo.parallelMultiple = true;
-    }
-
-    return bo;
-}
-
-/**
- * Пересобирает вложенные определения у уже существующего составного события.
- */
 function updateMultipleEventDefinitions(element, selectedTypes, isParallel) {
     const bo = element.businessObject;
 
@@ -213,10 +252,6 @@ function updateMultipleEventDefinitions(element, selectedTypes, isParallel) {
 // ======================
 // Непрерывающие события (пунктирная рамка)
 // ======================
-// В BPMN 2.0 непрерывающее граничное событие задаётся cancelActivity="false",
-// а непрерывающее стартовое событие в событийном подпроцессе — isInterrupting="false".
-// bpmn-js рисует пунктирную рамку для таких событий автоматически, но только если
-// соответствующий атрибут реально установлен на businessObject.
 
 function applyNonInterruptingStyle(element) {
     if (!element || !element.businessObject) return;
@@ -225,12 +260,10 @@ function applyNonInterruptingStyle(element) {
     if (!gfx) return;
 
     if (bo.$instanceOf('bpmn:BoundaryEvent')) {
-        // cancelActivity=false -> пунктирная рамка (непрерывающее)
         gfx.classList.toggle('bpmn-non-interrupting', bo.cancelActivity === false);
     }
 
     if (bo.$instanceOf('bpmn:StartEvent')) {
-        // isInterrupting=false -> пунктирная рамка (непрерывающее стартовое в подпроцессе)
         gfx.classList.toggle('bpmn-non-interrupting', bo.isInterrupting === false);
     }
 }
@@ -246,12 +279,10 @@ function applyAllNonInterruptingStyles() {
     });
 }
 
-// Перерисовка маркера после изменения свойств
 function refreshEventGraphics(element) {
     if (!element || !element.businessObject) return;
     const bo = element.businessObject;
 
-    // Обновляем свойства, чтобы bpmn-js перерисовал маркер (пунктир/сплошная)
     const props = {};
     if (bo.$instanceOf('bpmn:BoundaryEvent')) {
         props.cancelActivity = bo.cancelActivity !== false;
@@ -317,6 +348,19 @@ function getDocumentation(element) {
     return docs.map(doc => doc.text || '').join('\n');
 }
 
+function validateProbabilityInput(input, businessObject, key) {
+    const raw = input.value.trim();
+    if (raw === '') return true;
+
+    const number = Number(raw);
+    if (!Number.isFinite(number) || number < 0 || number > 100) {
+        alert('Вероятность должна быть от 0 до 100%.');
+        input.value = businessObject[key] ?? '';
+        return false;
+    }
+    return true;
+}
+
 function renderMultipleEventEditor(element, container) {
     const bo = element.businessObject;
     if (!isMultipleEvent(bo)) return;
@@ -345,7 +389,6 @@ function renderMultipleEventEditor(element, container) {
     hint.textContent = 'Выберите определения, входящие в составное событие (минимум 2).';
     section.appendChild(hint);
 
-    // Переключатель "параллельное" — только для ловящих событий
     if (canBeParallelMultiple(element)) {
         const parallelWrapper = document.createElement('div');
         parallelWrapper.className = 'bpr-field checkbox-field';
@@ -370,7 +413,6 @@ function renderMultipleEventEditor(element, container) {
             updateMultipleEventDefinitions(element, selected, parallelInput.checked);
         });
     } else if (isParallel) {
-        // Если у генерирующего/завершающего вдруг стоит parallelMultiple — сбрасываем
         const warn = document.createElement('p');
         warn.style.fontSize = '12px';
         warn.style.color = '#A04000';
@@ -471,22 +513,21 @@ function renderProperties(element) {
         const field = createField(label, key, businessObject[key], type);
         field.input.addEventListener('change', () => {
             const value = field.input.value.trim();
-            if (value !== '' && type === 'number') {
-                const number = Number(value);
-                if (!Number.isFinite(number) || number < 0) {
-                    alert('Введите корректное неотрицательное число.');
-                    field.input.value = businessObject[key] ?? '';
-                    return;
+
+            if (type === 'number') {
+                if (value !== '') {
+                    const number = Number(value);
+                    if (!Number.isFinite(number) || number < 0) {
+                        alert('Введите корректное неотрицательное число.');
+                        field.input.value = businessObject[key] ?? '';
+                        return;
+                    }
+                }
+                if (key === 'successProbability' || key === 'transitionProbability') {
+                    if (!validateProbabilityInput(field.input, businessObject, key)) return;
                 }
             }
-            if (key === 'successProbability' || key === 'transitionProbability') {
-                const number = Number(value);
-                if (value !== '' && (number < 0 || number > 100)) {
-                    alert('Вероятность должна быть от 0 до 100%.');
-                    field.input.value = businessObject[key] ?? '';
-                    return;
-                }
-            }
+
             updateBprProperty(element, key, value);
         });
         fields.push(field);
@@ -638,12 +679,10 @@ function renderProperties(element) {
 
     propertiesContent.appendChild(bprSection);
 
-    // Редактор вложенных определений для составных событий
     if (isType(element, 'bpmn:Event') && isMultipleEvent(businessObject)) {
         renderMultipleEventEditor(element, propertiesContent);
     }
 
-    // Переключатель "непрерывающее" для граничных и стартовых событий
     if (isType(element, 'bpmn:BoundaryEvent') || isType(element, 'bpmn:StartEvent')) {
         const nonInterruptingSection = document.createElement('div');
         nonInterruptingSection.className = 'bpr-section';
@@ -664,10 +703,8 @@ function renderProperties(element) {
         niInput.id = 'chk-non-interrupting';
 
         if (isType(element, 'bpmn:BoundaryEvent')) {
-            // cancelActivity=false -> непрерывающее (пунктир)
             niInput.checked = businessObject.cancelActivity === false;
         } else {
-            // StartEvent: isInterrupting=false -> непрерывающее (пунктир)
             niInput.checked = businessObject.isInterrupting === false;
         }
 
@@ -681,13 +718,10 @@ function renderProperties(element) {
 
         niInput.addEventListener('change', () => {
             if (isType(element, 'bpmn:BoundaryEvent')) {
-                // cancelActivity = !checked -> если отмечено "непрерывающее", cancelActivity=false
                 modeling.updateProperties(element, { cancelActivity: !niInput.checked });
             } else {
-                // StartEvent: isInterrupting = !checked
                 modeling.updateProperties(element, { isInterrupting: !niInput.checked });
             }
-            // Перерисовать графику (пунктир/сплошная)
             refreshEventGraphics(element);
         });
 
@@ -716,8 +750,7 @@ async function initializeBpmn() {
     try {
         await bpmnModeler.createDiagram();
         setTimeout(() => {
-            applyAllColors();
-            applyAllNonInterruptingStyles();
+            scheduleFullRecolor(true);
         }, 50);
         console.log('BPMN-редактор инициализирован!');
     } catch (error) {
@@ -727,29 +760,24 @@ async function initializeBpmn() {
 
 initializeBpmn();
 
-
+// ======================
 // Сохранение схемы в базу данных
-const diagramNameInput = document.getElementById('diagram-name-input');
-const saveBtn = document.getElementById('save-btn');
-const saveVersionBtn = document.getElementById('save-version-btn');
+// ======================
 
-// Обновление уже имеющейся схемы
 if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
         try {
-            // Получаем XML из редактора
             const { xml } = await bpmnModeler.saveXML({ format: true });
 
-            let name = diagramNameInput.value.trim();
+            let name = diagramNameInput?.value.trim();
             if (!name) {
                 alert("Введите название схемы");
                 return;
             }
 
-            // Текущая выбранная схема(может отсутствовать)
-            const selectedId = diagramSelect.value; 
+            const selectedId = diagramSelect?.value;
             if (!selectedId) {
-                alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"")
+                alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"");
                 return;
             }
 
@@ -757,8 +785,7 @@ if (saveBtn) {
                 name: name,
                 xml: xml
             };
-            
-            // Отправляем POST-запрос на наш C# контроллер
+
             const response = await fetch(`/api/process/${selectedId}`, {
                 method: 'PUT',
                 headers: {
@@ -767,13 +794,11 @@ if (saveBtn) {
                 body: JSON.stringify(data)
             });
 
-            // Обрабатываем ответ
             if (response.ok) {
                 const result = await response.json();
                 alert(`Успех! Схема сохранена с ID: ${result.id}`);
-                await loadDiagramList(); // Обновление списка
+                await loadDiagramList();
                 console.log("Ответ сервера:", result);
-
             } else {
                 const errorText = await response.text();
                 alert("Ошибка при сохранении: " + errorText);
@@ -785,37 +810,35 @@ if (saveBtn) {
     });
 }
 
-// Создание новой схемы
-document.getElementById('create-new-btn').addEventListener('click', async () => {
-    try {
-        const { xml } = await bpmnModeler.saveXML({ format: true });
-        let name = diagramNameInput.value.trim();
-        if (!name) {
-            alert("Введите название схемы");
-            return;
-        }
+if (createNewBtn) {
+    createNewBtn.addEventListener('click', async () => {
+        try {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            let name = diagramNameInput?.value.trim();
+            if (!name) {
+                alert("Введите название схемы");
+                return;
+            }
 
-        const response = await fetch('/api/process/save', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: name, xml: xml }) // parentId отсутствует
-        });
+            const response = await fetch('/api/process/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, xml: xml })
+            });
 
-        if (response.ok) {
-            const result = await response.json();
-            alert("Новая схема создана!");
-            await loadDiagramList();
-            diagramSelect.value = result.id; // Выделяем новую схему в списке
-        }
-    } catch (err) { console.error(err); }
-});
+            if (response.ok) {
+                const result = await response.json();
+                alert("Новая схема создана!");
+                await loadDiagramList();
+                if (diagramSelect) diagramSelect.value = result.id;
+            }
+        } catch (err) { console.error(err); }
+    });
+}
 
-// Сохранение новой версии уже существующей схемы
 if (saveVersionBtn) {
     saveVersionBtn.addEventListener('click', async () => {
-
-        // Получение id выбранной схемы из выпадающего списка
-        const selectedId = diagramSelect.value; 
+        const selectedId = diagramSelect?.value;
 
         if (!selectedId) {
             alert("Сначала выберите схему из списка, чтобы создать её версию.");
@@ -824,12 +847,12 @@ if (saveVersionBtn) {
 
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
-            const name = diagramNameInput.value.trim() || "Без названия";
+            const name = diagramNameInput?.value.trim() || "Без названия";
 
             const data = {
                 name: name,
                 xml: xml,
-                parentId: selectedId // <--- Ссылаемся на текущую версию
+                parentId: selectedId
             };
 
             const response = await fetch('/api/process/save', {
@@ -841,10 +864,8 @@ if (saveVersionBtn) {
             if (response.ok) {
                 const result = await response.json();
                 alert(`Создана версия ${result.version}!`);
-                await loadDiagramList(); // Обновляем список
-
-                // Выделяем новую версию в списке
-                diagramSelect.value = result.id; 
+                await loadDiagramList();
+                if (diagramSelect) diagramSelect.value = result.id;
             }
         } catch (err) {
             console.error(err);
@@ -857,9 +878,6 @@ if (saveVersionBtn) {
 // ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
 // ======================
 
-const diagramSelect = document.getElementById('diagram-select');
-
-// Функция загрузки списка схем
 async function loadDiagramList() {
     if (!diagramSelect) return;
 
@@ -883,14 +901,12 @@ async function loadDiagramList() {
     }
 }
 
-// Функция загрузки конкретной схемы на холст
 async function loadDiagram(xml) {
     try {
         await bpmnModeler.importXML(xml);
 
         setTimeout(() => {
-            applyAllColors();
-            applyAllNonInterruptingStyles();
+            scheduleFullRecolor(true);
         }, 50);
 
         console.log("Схема успешно загружена!");
@@ -900,29 +916,23 @@ async function loadDiagram(xml) {
     }
 }
 
-// Функция удаления конкретной схемы из бд
-const deleteBtn = document.getElementById('delete-btn');
-
 if (deleteBtn) {
     deleteBtn.addEventListener('click', async () => {
         try {
-            const diagram_id = diagramSelect.value;
+            const diagram_id = diagramSelect?.value;
             if (!diagram_id) {
                 alert("Выберите схему в выпадающем списке для её удаления");
                 return;
-            };
+            }
 
-            const response = await fetch(`/api/process/${diagram_id}`,
-                {
-                    method: 'DELETE'
-                });
+            const response = await fetch(`/api/process/${diagram_id}`, {
+                method: 'DELETE'
+            });
             if (!response.ok) throw new Error('Ошибка удаления диаграммы');
 
-            // Очистить холст (создать новую пустую диаграмму)
             await bpmnModeler.createDiagram();
-            // Обновить список схем в выпадающем меню
             await loadDiagramList();
-            diagramNameInput.value = ''; // Очистка инпута с именем схемы
+            if (diagramNameInput) diagramNameInput.value = '';
 
             console.log("Схема успешно удалена!");
         } catch (err) {
@@ -932,13 +942,11 @@ if (deleteBtn) {
     });
 }
 
-
-// Слушатель события изменения выпадающего списка
 if (diagramSelect) {
     diagramSelect.addEventListener('change', async (e) => {
         const id = e.target.value;
 
-        if (!id) return; // Если выбрана заглушка — ничего не делаем
+        if (!id) return;
 
         try {
             const response = await fetch(`/api/process/${id}`);
@@ -948,8 +956,7 @@ if (diagramSelect) {
 
             await loadDiagram(process.bpmnXml);
 
-            diagramNameInput.value = process.name; // Подставляние имени
-
+            if (diagramNameInput) diagramNameInput.value = process.name;
         } catch (error) {
             console.error('Ошибка загрузки схемы:', error);
             alert("Не удалось загрузить схему с сервера.");
@@ -957,10 +964,15 @@ if (diagramSelect) {
     });
 }
 
-// Инициализация списка при старте страницы
-document.addEventListener('DOMContentLoaded', () => {
-    loadDiagramList();
-});
+function startWhenReady(fn) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fn);
+    } else {
+        fn();
+    }
+}
+
+startWhenReady(loadDiagramList);
 
 // ======================
 // Валидация шлюзов
@@ -1001,12 +1013,14 @@ function highlightInvalidGateways() {
 let highlightTimeout;
 
 bpmnModeler.on('commandStack.changed', () => {
+    if (isHighlighting) return;
     clearTimeout(highlightTimeout);
     highlightTimeout = setTimeout(() => {
         highlightInvalidGateways();
         applyAllNonInterruptingStyles();
     }, 300);
 });
+
 bpmnModeler.on('import.done', () => {
     clearTimeout(highlightTimeout);
     highlightTimeout = setTimeout(() => {
@@ -1035,359 +1049,3 @@ eventBus.on('element.dblclick', (event) => {
         alert(`Вызов внешнего процесса: ${called}\nДетали нужно смотреть во внешнем определении процесса.`);
     }
 });
-
-// ======================
-// HTML-Палитра (Клик-клик и Drag&Drop)
-// ======================
-
-function initPalette() {
-    const modeler = window.bpmnModeler;
-    if (!modeler) return console.error('BPMN Modeler не найден');
-
-    const elementFactory = modeler.get('elementFactory');
-    const create = modeler.get('create');
-    const canvas = modeler.get('canvas');
-
-    const paletteItems = document.querySelectorAll('.palette-item');
-
-    let pendingItem = null;
-    let pendingType = null;
-    let pendingOptions = null;
-    let lastDataRole = null;
-    let lastMultipleEventIsParallel = null;
-    let lastNonInterrupting = null;
-
-    function resetPending() {
-        if (pendingItem) pendingItem.classList.remove('active');
-        pendingItem = null;
-        pendingType = null;
-        pendingOptions = null;
-        lastDataRole = null;
-        lastMultipleEventIsParallel = null;
-        lastNonInterrupting = null;
-        document.body.classList.remove('bpmn-placement-mode');
-    }
-
-    function enterPlacementMode(item, type, options) {
-        if (pendingItem === item) return resetPending();
-        resetPending();
-        pendingItem = item;
-        pendingType = type;
-        pendingOptions = options || {};
-        item.classList.add('active');
-        document.body.classList.add('bpmn-placement-mode');
-    }
-
-    function buildOptions(item) {
-        const type = item.dataset.element;
-        const eventDefinitionType = item.dataset.eventDefinition;
-        const options = { type };
-
-        if (eventDefinitionType) options.eventDefinitionType = eventDefinitionType;
-
-        if (type === 'bpmn:SubProcess') {
-            if (item.dataset.isExpanded === 'true') {
-                options.isExpanded = true;
-                options.width = 350;
-                options.height = 200;
-            } else if (item.dataset.isExpanded === 'false') {
-                options.isExpanded = false;
-                options.width = 100;
-                options.height = 80;
-            }
-            if (item.dataset.triggeredByEvent === 'true') {
-                options.triggeredByEvent = true;
-                options.isExpanded = false;
-            }
-        }
-
-        const marker = item.dataset.marker;
-        if (marker) options.marker = marker;
-
-        if (type === 'bpmn:EventBasedGateway' && item.dataset.instantiate === 'true') {
-            options.instantiate = true;
-            options.eventGatewayType = item.dataset.eventGatewayType || 'Exclusive';
-        }
-
-        if (item.dataset.isCollection === 'true') {
-            options.isCollection = true;
-        }
-
-        if (item.dataset.dataRole) {
-            options.dataRole = item.dataset.dataRole;
-        }
-
-        // Непрерывающие события
-        if (item.dataset.cancelActivity === 'false') {
-            options.cancelActivity = false;
-            options.nonInterrupting = true;
-        } else if (item.dataset.cancelActivity === 'true') {
-            options.cancelActivity = true;
-        }
-
-        if (item.dataset.isInterrupting === 'false') {
-            options.isInterrupting = false;
-            options.nonInterrupting = true;
-        } else if (item.dataset.isInterrupting === 'true') {
-            options.isInterrupting = true;
-        }
-
-        return options;
-    }
-
-    function isMultipleMarker(eventDefinitionType) {
-        return MULTIPLE_EVENT_MARKERS.includes(eventDefinitionType);
-    }
-
-    /**
-     * Параллельное составное допустимо только для catching-событий.
-     */
-    function isParallelAllowedForType(type) {
-        return type === 'bpmn:StartEvent' ||
-            type === 'bpmn:IntermediateCatchEvent' ||
-            type === 'bpmn:BoundaryEvent';
-    }
-
-    function createShape(options) {
-        let businessObject = null;
-
-        // Составные события: создаём обычное событие с несколькими
-        // стандартными EventDefinition (без MultipleEventDefinition).
-        if (options.eventDefinitionType && isMultipleMarker(options.eventDefinitionType)) {
-            const wantsParallel = options.eventDefinitionType === 'bpmn:ParallelMultipleEventDefinition';
-            const isParallel = wantsParallel && isParallelAllowedForType(options.type);
-            businessObject = createMultipleEventBusinessObject(options.type, isParallel);
-        }
-
-        if (options.type === 'bpmn:EventBasedGateway' && options.instantiate) {
-            businessObject = moddle.create('bpmn:EventBasedGateway', {
-                instantiate: true,
-                eventGatewayType: options.eventGatewayType
-            });
-        }
-
-        if (options.type === 'bpmn:SubProcess' && options.triggeredByEvent) {
-            businessObject = moddle.create('bpmn:SubProcess', {
-                triggeredByEvent: true,
-                isExpanded: false
-            });
-        }
-
-        if (options.marker) {
-            businessObject = moddle.create(options.type, {});
-            switch (options.marker) {
-                case 'loop':
-                    businessObject.loopCharacteristics = moddle.create('bpmn:StandardLoopCharacteristics');
-                    break;
-                case 'parallel-mi':
-                    businessObject.loopCharacteristics = moddle.create('bpmn:MultiInstanceLoopCharacteristics', { isSequential: false });
-                    break;
-                case 'sequential-mi':
-                    businessObject.loopCharacteristics = moddle.create('bpmn:MultiInstanceLoopCharacteristics', { isSequential: true });
-                    break;
-                case 'compensation':
-                    businessObject.isForCompensation = true;
-                    break;
-                case 'ad-hoc':
-                    businessObject = moddle.create('bpmn:SubProcess', { isAdHoc: true });
-                    break;
-            }
-        }
-
-        if (options.type === 'bpmn:DataObjectReference') {
-            const dataObject = moddle.create('bpmn:DataObject', {
-                isCollection: !!options.isCollection
-            });
-            businessObject = moddle.create('bpmn:DataObjectReference', {
-                dataObjectRef: dataObject
-            });
-
-            if (options.dataRole) {
-                businessObject.documentation = [
-                    moddle.create('bpmn:Documentation', { text: `dataRole:${options.dataRole}` })
-                ];
-            }
-        }
-
-        if (options.type === 'bpmn:DataStoreReference') {
-            const dataStore = moddle.create('bpmn:DataStore', {});
-            businessObject = moddle.create('bpmn:DataStoreReference', {
-                dataStoreRef: dataStore
-            });
-        }
-
-        // Непрерывающие события: устанавливаем соответствующие атрибуты
-        if (options.type === 'bpmn:BoundaryEvent' && options.nonInterrupting) {
-            if (!businessObject) {
-                businessObject = moddle.create('bpmn:BoundaryEvent', {});
-            }
-            businessObject.cancelActivity = false;
-        }
-
-        if (options.type === 'bpmn:StartEvent' && options.nonInterrupting) {
-            if (!businessObject) {
-                businessObject = moddle.create('bpmn:StartEvent', {});
-            }
-            businessObject.isInterrupting = false;
-        }
-
-        // Параллельное составное
-        if (businessObject && businessObject.parallelMultiple === true &&
-            (businessObject.$instanceOf('bpmn:IntermediateThrowEvent') ||
-                businessObject.$instanceOf('bpmn:EndEvent'))) {
-            businessObject.parallelMultiple = false;
-        }
-
-        if (businessObject) {
-            return elementFactory.createShape({
-                type: businessObject.$type,
-                businessObject: businessObject,
-                isExpanded: options.isExpanded
-            });
-        }
-
-        return elementFactory.createShape(options);
-    }
-
-    function onCanvasClick(event) {
-        if (!pendingType) return;
-
-        const target = event.target;
-        if (target.closest && target.closest('.djs-palette, .djs-context-pad, .djs-overlay')) return;
-
-        const canvasContainer = canvas.getContainer();
-        if (!canvasContainer.contains(target)) return;
-
-        const rect = canvasContainer.getBoundingClientRect();
-        const clientX = event.clientX - rect.left;
-        const clientY = event.clientY - rect.top;
-
-        const rootElement = canvas.getRootElement();
-        const viewbox = canvas.viewbox();
-        const position = {
-            x: clientX / viewbox.scale + viewbox.x,
-            y: clientY / viewbox.scale + viewbox.y
-        };
-
-        const shape = createShape(pendingOptions);
-        const offsetX = (shape.width || 100) / 2;
-        const offsetY = (shape.height || 80) / 2;
-
-        try {
-            const created = modeling.createShape(shape, { x: position.x - offsetX, y: position.y - offsetY }, rootElement);
-
-            if (pendingOptions.dataRole && created) {
-                addDataRoleOverlay(created, pendingOptions.dataRole);
-            }
-
-            if (pendingOptions.triggeredByEvent && created) {
-                modeling.toggleCollapse(created);
-            }
-
-            if (pendingOptions.nonInterrupting && created) {
-                refreshEventGraphics(created);
-            }
-        } catch (err) {
-            console.error('Ошибка создания элемента по клику:', err);
-        }
-
-        resetPending();
-    }
-
-    paletteItems.forEach(item => {
-        const type = item.dataset.element;
-        if (!type) return;
-
-        let downX = 0, downY = 0, moved = false;
-        let dragStarted = false;
-
-        item.addEventListener('mousedown', e => {
-            if (e.button !== 0) return;
-            downX = e.clientX;
-            downY = e.clientY;
-            moved = false;
-            dragStarted = false;
-
-            const onMove = ev => {
-                if (dragStarted) return;
-                if (Math.abs(ev.clientX - downX) > 4 || Math.abs(ev.clientY - downY) > 4) {
-                    moved = true;
-                    dragStarted = true;
-                    document.removeEventListener('mousemove', onMove);
-                    document.removeEventListener('mouseup', onUp);
-
-                    resetPending();
-
-                    try {
-                        const options = buildOptions(item);
-                        lastDataRole = options.dataRole || null;
-                        if (options.eventDefinitionType && isMultipleMarker(options.eventDefinitionType)) {
-                            const wantsParallel = options.eventDefinitionType === 'bpmn:ParallelMultipleEventDefinition';
-                            lastMultipleEventIsParallel = wantsParallel && isParallelAllowedForType(options.type);
-                        }
-                        lastNonInterrupting = options.nonInterrupting || null;
-                        const shape = createShape(options);
-                        create.start(ev, shape);
-                    } catch (err) {
-                        console.error('Ошибка создания элемента:', err);
-                    }
-                }
-            };
-
-            const onUp = () => {
-                document.removeEventListener('mousemove', onMove);
-                document.removeEventListener('mouseup', onUp);
-            };
-
-            document.addEventListener('mousemove', onMove);
-            document.addEventListener('mouseup', onUp);
-        });
-
-        item.addEventListener('click', e => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (moved) { moved = false; return; }
-            enterPlacementMode(item, type, buildOptions(item));
-        });
-    });
-
-    bpmnModeler.on('shape.added', (event) => {
-        const el = event.element;
-        if (!el || !el.businessObject) return;
-
-        if (el.businessObject.$instanceOf('bpmn:DataObjectReference') && lastDataRole) {
-            addDataRoleOverlay(el, lastDataRole);
-            lastDataRole = null;
-        }
-
-        if (lastNonInterrupting) {
-            refreshEventGraphics(el);
-            lastNonInterrupting = null;
-        }
-
-        if (lastMultipleEventIsParallel !== null &&
-            el.businessObject.$instanceOf('bpmn:Event') &&
-            (!el.businessObject.eventDefinitions || el.businessObject.eventDefinitions.length === 0)) {
-            lastMultipleEventIsParallel = null;
-        }
-
-        // Пунктирные рамки для всех событий
-        if (el.businessObject.$instanceOf('bpmn:BoundaryEvent') ||
-            el.businessObject.$instanceOf('bpmn:StartEvent')) {
-            refreshEventGraphics(el);
-        }
-    });
-
-    const canvasContainer = canvas.getContainer();
-    canvasContainer.addEventListener('click', onCanvasClick);
-
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') resetPending();
-    });
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initPalette);
-} else {
-    initPalette();
-}
