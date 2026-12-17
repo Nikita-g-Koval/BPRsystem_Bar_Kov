@@ -1,14 +1,13 @@
+
 export default function CustomPaletteProvider(
     palette,
     create,
     elementFactory,
-    translate,
-    moddle
+    translate
 ) {
     this.create = create;
     this.elementFactory = elementFactory;
     this.translate = translate;
-    this.moddle = moddle;
 
     palette.registerProvider(this);
 }
@@ -17,74 +16,23 @@ CustomPaletteProvider.$inject = [
     'palette',
     'create',
     'elementFactory',
-    'translate',
-    'moddle'
+    'translate'
 ];
 
 CustomPaletteProvider.prototype.getPaletteEntries = function () {
     const create = this.create;
     const elementFactory = this.elementFactory;
     const translate = this.translate;
-    const moddle = this.moddle;
 
-    // ======================
-    // Фабрика действий палитры
-    // ======================
+    // Универсальная функция создания элемента
     function createAction(type, icon, title, options = {}) {
         function createElement(event) {
-            // --- Пул ---
-            if (type === 'bpmn:Participant') {
-                const shape = elementFactory.createParticipantShape({
-                    type: 'bpmn:Participant',
-                    isExpanded: options.isExpanded !== false
-                });
-                create.start(event, shape);
-                return;
-            }
+            const shape = elementFactory.createShape({
+                type,
+                ...options
+            });
 
-            let businessObject = null;
-
-            // --- События с eventDefinition ---
-            if (options.eventDefinitionType) {
-                businessObject = moddle.create(type, {});
-                const def = moddle.create(options.eventDefinitionType, {});
-                def.$parent = businessObject;
-                businessObject.eventDefinitions = [def];
-            }
-
-            // --- DataObjectReference ---
-            if (type === 'bpmn:DataObjectReference') {
-                const dataObject = moddle.create('bpmn:DataObject', {
-                    isCollection: !!options.isCollection
-                });
-                businessObject = moddle.create('bpmn:DataObjectReference', {
-                    dataObjectRef: dataObject
-                });
-            }
-
-            // --- DataStoreReference ---
-            if (type === 'bpmn:DataStoreReference') {
-                const dataStore = moddle.create('bpmn:DataStore', {});
-                businessObject = moddle.create('bpmn:DataStoreReference', {
-                    dataStoreRef: dataStore
-                });
-            }
-
-            // --- Создание shape ---
-            if (businessObject) {
-                const shape = elementFactory.createShape({
-                    type: businessObject.$type,
-                    businessObject: businessObject,
-                    isExpanded: options.isExpanded
-                });
-                create.start(event, shape);
-            } else {
-                const shape = elementFactory.createShape({
-                    type,
-                    isExpanded: options.isExpanded
-                });
-                create.start(event, shape);
-            }
+            create.start(event, shape);
         }
 
         return {
@@ -98,11 +46,8 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
         };
     }
 
-    // ======================
-    // Записи палитры
-    // ======================
     return {
-        // СОБЫТИЯ (group: 'event')
+        // СОБЫТИЯ
         'create.start-event': {
             ...createAction(
                 'bpmn:StartEvent',
@@ -146,7 +91,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ЗАДАЧИ (group: 'activity')
+        // ЗАДАЧИ
         'create.task': createAction(
             'bpmn:Task',
             'bpmn-icon-task',
@@ -189,7 +134,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ШЛЮЗЫ (group: 'gateway')
+        // ШЛЮЗЫ
         'create.exclusive-gateway': {
             ...createAction(
                 'bpmn:ExclusiveGateway',
@@ -231,7 +176,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             separator: true
         },
 
-        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ (group: 'data')
+        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ
         'create.data-object': {
             ...createAction(
                 'bpmn:DataObjectReference',
@@ -268,7 +213,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'data'
         },
 
-        //  СОВМЕСТНАЯ РАБОТА (group: 'collaboration')
+        // ПУЛ
         'create.participant': {
             ...createAction(
                 'bpmn:Participant',
