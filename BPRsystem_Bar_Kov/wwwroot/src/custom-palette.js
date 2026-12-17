@@ -32,22 +32,11 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
     // ======================
     function createAction(type, icon, title, options = {}) {
         function createElement(event) {
-            let shape;
-
-            // --- Пул / дорожка ---
+            // --- Пул ---
             if (type === 'bpmn:Participant') {
-                shape = elementFactory.createParticipantShape({
+                const shape = elementFactory.createParticipantShape({
                     type: 'bpmn:Participant',
                     isExpanded: options.isExpanded !== false
-                });
-                create.start(event, shape);
-                return;
-            }
-
-            if (type === 'bpmn:Lane') {
-                shape = elementFactory.createParticipantShape({
-                    type: 'bpmn:Lane',
-                    isExpanded: true
                 });
                 create.start(event, shape);
                 return;
@@ -58,15 +47,9 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             // --- События с eventDefinition ---
             if (options.eventDefinitionType) {
                 businessObject = moddle.create(type, {});
-
                 const def = moddle.create(options.eventDefinitionType, {});
                 def.$parent = businessObject;
                 businessObject.eventDefinitions = [def];
-
-                // Multiple / ParallelMultiple — особый случай
-                if (options.eventDefinitionType === 'bpmn:ParallelMultipleEventDefinition') {
-                    businessObject.parallelMultiple = true;
-                }
             }
 
             // --- DataObjectReference ---
@@ -87,88 +70,21 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
                 });
             }
 
-            // --- SubProcess (collapsed / triggeredByEvent / ad-hoc) ---
-            if (type === 'bpmn:SubProcess') {
-                const subProps = {};
-                if (options.triggeredByEvent) subProps.triggeredByEvent = true;
-                if (options.isAdHoc) subProps.isAdHoc = true;
-                if (options.isExpanded === false) subProps.isExpanded = false;
-
-                if (Object.keys(subProps).length) {
-                    businessObject = moddle.create('bpmn:SubProcess', subProps);
-                }
-            }
-
-            // --- Маркеры активности (loop / MI / compensation) ---
-            if (options.marker) {
-                if (!businessObject) {
-                    businessObject = moddle.create(type, {});
-                }
-
-                switch (options.marker) {
-                    case 'loop':
-                        businessObject.loopCharacteristics =
-                            moddle.create('bpmn:StandardLoopCharacteristics');
-                        break;
-                    case 'parallel-mi':
-                        businessObject.loopCharacteristics =
-                            moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
-                                isSequential: false
-                            });
-                        break;
-                    case 'sequential-mi':
-                        businessObject.loopCharacteristics =
-                            moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
-                                isSequential: true
-                            });
-                        break;
-                    case 'compensation':
-                        businessObject.isForCompensation = true;
-                        break;
-                }
-            }
-
-            // --- EventBasedGateway с instantiate ---
-            if (type === 'bpmn:EventBasedGateway' && options.instantiate) {
-                businessObject = moddle.create('bpmn:EventBasedGateway', {
-                    instantiate: true,
-                    eventGatewayType: options.eventGatewayType || 'Exclusive'
-                });
-            }
-
-            // --- Непрерывающие события ---
-            if (type === 'bpmn:BoundaryEvent' && options.nonInterrupting) {
-                if (!businessObject) businessObject = moddle.create('bpmn:BoundaryEvent', {});
-                businessObject.cancelActivity = false;
-            }
-
-            if (type === 'bpmn:StartEvent' && options.nonInterrupting) {
-                if (!businessObject) businessObject = moddle.create('bpmn:StartEvent', {});
-                businessObject.isInterrupting = false;
-            }
-
-            // --- Финальная защита: parallelMultiple только для catching ---
-            if (businessObject && businessObject.parallelMultiple === true &&
-                (businessObject.$instanceOf('bpmn:IntermediateThrowEvent') ||
-                    businessObject.$instanceOf('bpmn:EndEvent'))) {
-                businessObject.parallelMultiple = false;
-            }
-
             // --- Создание shape ---
             if (businessObject) {
-                shape = elementFactory.createShape({
+                const shape = elementFactory.createShape({
                     type: businessObject.$type,
                     businessObject: businessObject,
                     isExpanded: options.isExpanded
                 });
+                create.start(event, shape);
             } else {
-                shape = elementFactory.createShape({
+                const shape = elementFactory.createShape({
                     type,
                     isExpanded: options.isExpanded
                 });
+                create.start(event, shape);
             }
-
-            create.start(event, shape);
         }
 
         return {
@@ -186,7 +102,7 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
     // Записи палитры
     // ======================
     return {
-        // ---------- СОБЫТИЯ ----------
+        // СОБЫТИЯ (group: 'event')
         'create.start-event': {
             ...createAction(
                 'bpmn:StartEvent',
@@ -196,101 +112,22 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'event'
         },
 
-        'create.start-event-message': {
-            ...createAction(
-                'bpmn:StartEvent',
-                'bpmn-icon-start-event-message',
-                'Начальное событие — сообщение',
-                { eventDefinitionType: 'bpmn:MessageEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.start-event-timer': {
-            ...createAction(
-                'bpmn:StartEvent',
-                'bpmn-icon-start-event-timer',
-                'Начальное событие — таймер',
-                { eventDefinitionType: 'bpmn:TimerEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.start-event-non-interrupting': {
-            ...createAction(
-                'bpmn:StartEvent',
-                'bpmn-icon-start-event-non-interrupting',
-                'Начальное событие (непрерывающее)',
-                { nonInterrupting: true }
-            ),
-            group: 'event'
-        },
-
-        'create.intermediate-catch-message': {
-            ...createAction(
-                'bpmn:IntermediateCatchEvent',
-                'bpmn-icon-intermediate-event-catch-message',
-                'Промежуточное обрабатывающее — сообщение',
-                { eventDefinitionType: 'bpmn:MessageEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.intermediate-catch-timer': {
+        'create.timer-event': {
             ...createAction(
                 'bpmn:IntermediateCatchEvent',
                 'bpmn-icon-intermediate-event-catch-timer',
-                'Промежуточное обрабатывающее — таймер',
+                'Промежуточное событие — таймер',
                 { eventDefinitionType: 'bpmn:TimerEventDefinition' }
             ),
             group: 'event'
         },
 
-        'create.intermediate-catch-signal': {
-            ...createAction(
-                'bpmn:IntermediateCatchEvent',
-                'bpmn-icon-intermediate-event-catch-signal',
-                'Промежуточное обрабатывающее — сигнал',
-                { eventDefinitionType: 'bpmn:SignalEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.intermediate-throw-message': {
+        'create.message-event': {
             ...createAction(
                 'bpmn:IntermediateThrowEvent',
                 'bpmn-icon-intermediate-event-throw-message',
-                'Промежуточное генерирующее — сообщение',
+                'Событие отправки сообщения',
                 { eventDefinitionType: 'bpmn:MessageEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.intermediate-throw-signal': {
-            ...createAction(
-                'bpmn:IntermediateThrowEvent',
-                'bpmn-icon-intermediate-event-throw-signal',
-                'Промежуточное генерирующее — сигнал',
-                { eventDefinitionType: 'bpmn:SignalEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.boundary-event': {
-            ...createAction(
-                'bpmn:BoundaryEvent',
-                'bpmn-icon-intermediate-event-catch-none',
-                'Граничное событие'
-            ),
-            group: 'event'
-        },
-
-        'create.boundary-event-non-interrupting': {
-            ...createAction(
-                'bpmn:BoundaryEvent',
-                'bpmn-icon-intermediate-event-catch-non-interrupting',
-                'Граничное событие (непрерывающее)',
-                { nonInterrupting: true }
             ),
             group: 'event'
         },
@@ -304,32 +141,12 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'event'
         },
 
-        'create.end-event-terminate': {
-            ...createAction(
-                'bpmn:EndEvent',
-                'bpmn-icon-end-event-terminate',
-                'Конечное событие — останов',
-                { eventDefinitionType: 'bpmn:TerminateEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.end-event-message': {
-            ...createAction(
-                'bpmn:EndEvent',
-                'bpmn-icon-end-event-message',
-                'Конечное событие — сообщение',
-                { eventDefinitionType: 'bpmn:MessageEventDefinition' }
-            ),
-            group: 'event'
-        },
-
         'event-separator': {
             group: 'event',
             separator: true
         },
 
-        // ---------- ЗАДАЧИ ----------
+        // ЗАДАЧИ (group: 'activity')
         'create.task': createAction(
             'bpmn:Task',
             'bpmn-icon-task',
@@ -360,24 +177,6 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             'Ручная задача'
         ),
 
-        'create.send-task': createAction(
-            'bpmn:SendTask',
-            'bpmn-icon-send-task',
-            'Задача отправки'
-        ),
-
-        'create.receive-task': createAction(
-            'bpmn:ReceiveTask',
-            'bpmn-icon-receive-task',
-            'Задача получения'
-        ),
-
-        'create.business-rule-task': createAction(
-            'bpmn:BusinessRuleTask',
-            'bpmn-icon-business-rule-task',
-            'Бизнес-правило'
-        ),
-
         'create.subprocess': createAction(
             'bpmn:SubProcess',
             'bpmn-icon-subprocess-expanded',
@@ -385,67 +184,12 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             { isExpanded: true }
         ),
 
-        'create.subprocess-collapsed': createAction(
-            'bpmn:SubProcess',
-            'bpmn-icon-subprocess-collapsed',
-            'Свернутый подпроцесс',
-            { isExpanded: false }
-        ),
-
-        'create.call-activity': createAction(
-            'bpmn:CallActivity',
-            'bpmn-icon-call-activity',
-            'Вызов внешнего процесса'
-        ),
-
-        'create.loop-task': createAction(
-            'bpmn:Task',
-            'bpmn-icon-loop-marker',
-            'Циклическая задача',
-            { marker: 'loop' }
-        ),
-
-        'create.parallel-mi-task': createAction(
-            'bpmn:Task',
-            'bpmn-icon-parallel-mi-marker',
-            'Параллельные экземпляры',
-            { marker: 'parallel-mi' }
-        ),
-
-        'create.sequential-mi-task': createAction(
-            'bpmn:Task',
-            'bpmn-icon-sequential-mi-marker',
-            'Последовательные экземпляры',
-            { marker: 'sequential-mi' }
-        ),
-
-        'create.compensation-task': createAction(
-            'bpmn:Task',
-            'bpmn-icon-compensation-marker',
-            'Компенсационная задача',
-            { marker: 'compensation' }
-        ),
-
-        'create.ad-hoc-subprocess': createAction(
-            'bpmn:SubProcess',
-            'bpmn-icon-subprocess-expanded',
-            'Ad-hoc подпроцесс',
-            { isExpanded: true, isAdHoc: true }
-        ),
-
-        'create.event-subprocess': createAction(
-            'bpmn:SubProcess',
-            'bpmn-icon-subprocess-expanded',
-            'Событийный подпроцесс',
-            { isExpanded: false, triggeredByEvent: true }
-        ),
-
         'activity-separator': {
             group: 'activity',
             separator: true
         },
 
-        // ---------- ШЛЮЗЫ ----------
+        // ШЛЮЗЫ (group: 'gateway')
         'create.exclusive-gateway': {
             ...createAction(
                 'bpmn:ExclusiveGateway',
@@ -473,15 +217,6 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'gateway'
         },
 
-        'create.complex-gateway': {
-            ...createAction(
-                'bpmn:ComplexGateway',
-                'bpmn-icon-gateway-complex',
-                'Сложный шлюз'
-            ),
-            group: 'gateway'
-        },
-
         'create.event-gateway': {
             ...createAction(
                 'bpmn:EventBasedGateway',
@@ -491,37 +226,17 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'gateway'
         },
 
-        'create.event-gateway-instantiate': {
-            ...createAction(
-                'bpmn:EventBasedGateway',
-                'bpmn-icon-gateway-eventbased',
-                'Событийный шлюз (instantiate)',
-                { instantiate: true, eventGatewayType: 'Exclusive' }
-            ),
-            group: 'gateway'
-        },
-
         'gateway-separator': {
             group: 'gateway',
             separator: true
         },
 
-        // ---------- ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ ----------
+        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ (group: 'data')
         'create.data-object': {
             ...createAction(
                 'bpmn:DataObjectReference',
                 'bpmn-icon-data-object',
                 'Объект данных'
-            ),
-            group: 'data'
-        },
-
-        'create.data-object-collection': {
-            ...createAction(
-                'bpmn:DataObjectReference',
-                'bpmn-icon-data-object',
-                'Коллекция данных',
-                { isCollection: true }
             ),
             group: 'data'
         },
@@ -553,32 +268,13 @@ CustomPaletteProvider.prototype.getPaletteEntries = function () {
             group: 'data'
         },
 
-        // ---------- ПУЛ ----------
+        //  СОВМЕСТНАЯ РАБОТА (group: 'collaboration')
         'create.participant': {
             ...createAction(
                 'bpmn:Participant',
                 'bpmn-icon-participant',
                 'Пул (участник процесса)',
                 { isExpanded: true }
-            ),
-            group: 'collaboration'
-        },
-
-        'create.participant-collapsed': {
-            ...createAction(
-                'bpmn:Participant',
-                'bpmn-icon-participant',
-                'Пул (свернутый)',
-                { isExpanded: false }
-            ),
-            group: 'collaboration'
-        },
-
-        'create.lane': {
-            ...createAction(
-                'bpmn:Lane',
-                'bpmn-icon-lane',
-                'Дорожка'
             ),
             group: 'collaboration'
         }
