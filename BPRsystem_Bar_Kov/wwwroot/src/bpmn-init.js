@@ -862,6 +862,40 @@ if (saveVersionBtn) {
     });
 }
 
+if (saveVersionBtn) {
+    saveVersionBtn.addEventListener('click', async () => {
+        const selectedId = diagramSelect?.value;
+
+        if (!selectedId) {
+            alert("Сначала выберите схему из списка, чтобы создать её версию.");
+            return;
+        }
+
+        try {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            const name = diagramNameInput?.value.trim() || "Без названия";
+
+            const data = { name: name, xml: xml, parentId: selectedId };
+
+            const response = await fetch('/api/process/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                alert(`Создана версия ${result.version}!`);
+                await loadDiagramList();
+                if (diagramSelect) diagramSelect.value = result.id;
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Не удалось создать версию.");
+        }
+    });
+}
+
 // ======================
 // ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
 // ======================
