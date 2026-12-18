@@ -6,8 +6,7 @@ import bprDescriptor from './bpr-descriptor.json';
 import { validateAllGateways, validateGateway } from './bpmn-gateway-rules.js';
 import CustomPaletteProvider from './custom-palette.js';
 
-// Пустой провайдер — отключает стандартную палитру bpmn-js
-function EmptyPaletteProvider() {}
+function EmptyPaletteProvider() { }
 EmptyPaletteProvider.$inject = ['palette'];
 EmptyPaletteProvider.prototype.getPaletteEntries = function () {
     return {};
@@ -20,7 +19,6 @@ const bpmnModeler = new BpmnModeler({
     },
     additionalModules: [
         {
-            paletteProvider: ['type', EmptyPaletteProvider],
             __init__: ['customPaletteProvider'],
             customPaletteProvider: ['type', CustomPaletteProvider]
         }
@@ -36,15 +34,12 @@ const propertiesContent = document.getElementById('bpmn-properties-content');
 const eventBus = bpmnModeler.get('eventBus');
 const overlays = bpmnModeler.get('overlays');
 
-
-
 const diagramNameInput = document.getElementById('diagram-name-input');
 const saveBtn = document.getElementById('save-btn');
 const saveVersionBtn = document.getElementById('save-version-btn');
 const createNewBtn = document.getElementById('create-new-btn');
 const deleteBtn = document.getElementById('delete-btn');
 const diagramSelect = document.getElementById('diagram-select');
-
 
 function runFullRecolor() {
     applyAllColors();
@@ -102,24 +97,6 @@ function applyElementColor(element) {
     const colors = getElementColor(element);
     if (!colors) return;
 
-    if (!element.businessObject.di) {
-        try {
-            const diType = element.waypoints
-                ? 'bpmndi:BPMNEdge'
-                : 'bpmndi:BPMNShape';
-
-            const di = moddle.create(diType, {});
-            element.businessObject.di = di;
-            di.$parent = element.businessObject;
-
-            if (element.parent && element.parent.businessObject &&
-                element.parent.businessObject.$instanceOf('bpmndi:BPMNDiagram')) {
-            }
-        } catch (e) {
-            console.warn('Не удалось создать di для', element.id, element.type, e);
-        }
-    }
-
     try {
         modeling.setColor(element, colors);
     } catch (e) {
@@ -143,19 +120,14 @@ function applyAllColors() {
         }
     });
 
-    // 1. Сначала окрашиваем пулы и дорожки
     containers.forEach(el => applyElementColor(el));
-
-    // 2. Затем окрашиваем все остальные нотации
     nonContainers.forEach(el => applyElementColor(el));
 }
 
 bpmnModeler.on('shape.added', event => {
     const el = event.element;
     if (!el || !el.businessObject) return;
-
-    scheduleFullRecolor(isContainerElement(el));
-
+    scheduleFullRecolor();
 });
 
 bpmnModeler.on('connection.added', () => scheduleFullRecolor());
@@ -203,7 +175,6 @@ bpmnModeler.on('import.done', () => {
     ).forEach(restoreDataRoleOverlay);
 });
 
-
 const INNER_EVENT_DEFINITIONS = [
     { type: 'bpmn:MessageEventDefinition', label: 'Сообщение', catching: true, throwing: false },
     { type: 'bpmn:TimerEventDefinition', label: 'Таймер', catching: true, throwing: false },
@@ -245,9 +216,7 @@ function updateMultipleEventDefinitions(element, selectedTypes, isParallel) {
         return;
     }
 
-    innerDefs.forEach(def => {
-        def.$parent = bo;
-    });
+    innerDefs.forEach(def => { def.$parent = bo; });
 
     const props = {
         eventDefinitions: innerDefs,
@@ -287,32 +256,156 @@ function applyAllNonInterruptingStyles() {
     });
 }
 
-function refreshEventGraphics(element) {
-    if (!element || !element.businessObject) return;
-    const bo = element.businessObject;
-
-    const props = {};
-    if (bo.$instanceOf('bpmn:BoundaryEvent')) {
-        props.cancelActivity = bo.cancelActivity !== false;
-    }
-    if (bo.$instanceOf('bpmn:StartEvent')) {
-        props.isInterrupting = bo.isInterrupting !== false;
-    }
-
-    if (Object.keys(props).length) {
-        modeling.updateProperties(element, props);
-    }
-
-    applyNonInterruptingStyle(element);
-    applyElementColor(element);
-}
-
 // ======================
 // Свойства
 // ======================
 
 function isType(element, type) {
     return element && element.businessObject.$instanceOf(type);
+}
+
+function getElementTypeTitle(element) {
+    const bo = element && element.businessObject;
+    if (!bo) return 'Элемент';
+
+    const typeMap = [
+        ['bpmn:UserTask', 'Пользовательская задача'],
+        ['bpmn:ServiceTask', 'Сервисная задача'],
+        ['bpmn:ScriptTask', 'Скриптовая задача'],
+        ['bpmn:ManualTask', 'Ручная задача'],
+        ['bpmn:SendTask', 'Задача отправки'],
+        ['bpmn:ReceiveTask', 'Задача получения'],
+        ['bpmn:BusinessRuleTask', 'Бизнес-правило'],
+        ['bpmn:Task', 'Задача'],
+        ['bpmn:SubProcess', 'Подпроцесс'],
+        ['bpmn:CallActivity', 'Вызов процесса'],
+        ['bpmn:StartEvent', 'Начальное событие'],
+        ['bpmn:EndEvent', 'Конечное событие'],
+        ['bpmn:IntermediateCatchEvent', 'Промежуточное событие (ловящее)'],
+        ['bpmn:IntermediateThrowEvent', 'Промежуточное событие (отправляющее)'],
+        ['bpmn:BoundaryEvent', 'Граничное событие'],
+        ['bpmn:ExclusiveGateway', 'Эксклюзивный шлюз (XOR)'],
+        ['bpmn:ParallelGateway', 'Параллельный шлюз (AND)'],
+        ['bpmn:InclusiveGateway', 'Инклюзивный шлюз (OR)'],
+        ['bpmn:EventBasedGateway', 'Событийный шлюз'],
+        ['bpmn:SequenceFlow', 'Поток управления'],
+        ['bpmn:MessageFlow', 'Поток сообщений'],
+        ['bpmn:DataObjectReference', 'Объект данных'],
+        ['bpmn:DataStoreReference', 'Хранилище данных'],
+        ['bpmn:TextAnnotation', 'Текстовая аннотация'],
+        ['bpmn:Participant', 'Пул (участник)'],
+        ['bpmn:Lane', 'Дорожка'],
+        ['bpmn:Process', 'Процесс'],
+        ['bpmn:Collaboration', 'Совместная работа'],
+        ['bpmn:Group', 'Группа']
+    ];
+
+    for (const [type, title] of typeMap) {
+        if (bo.$instanceOf(type)) return title;
+    }
+
+    return bo.$type ? bo.$type.replace('bpmn:', '') : 'Элемент';
+}
+
+function getElementIconClass(element) {
+    const bo = element && element.businessObject;
+    if (!bo) return 'bpmn-icon-task';
+
+    const iconMap = [
+        ['bpmn:UserTask', 'bpmn-icon-user-task'],
+        ['bpmn:ServiceTask', 'bpmn-icon-service-task'],
+        ['bpmn:ScriptTask', 'bpmn-icon-script-task'],
+        ['bpmn:ManualTask', 'bpmn-icon-manual-task'],
+        ['bpmn:SendTask', 'bpmn-icon-send-task'],
+        ['bpmn:ReceiveTask', 'bpmn-icon-receive-task'],
+        ['bpmn:BusinessRuleTask', 'bpmn-icon-business-rule-task'],
+        ['bpmn:Task', 'bpmn-icon-task'],
+        ['bpmn:SubProcess', 'bpmn-icon-subprocess-expanded'],
+        ['bpmn:CallActivity', 'bpmn-icon-call-activity'],
+        ['bpmn:StartEvent', 'bpmn-icon-start-event-none'],
+        ['bpmn:EndEvent', 'bpmn-icon-end-event-none'],
+        ['bpmn:IntermediateCatchEvent', 'bpmn-icon-intermediate-event-catch-none'],
+        ['bpmn:IntermediateThrowEvent', 'bpmn-icon-intermediate-event-throw-none'],
+        ['bpmn:BoundaryEvent', 'bpmn-icon-intermediate-event-catch-none'],
+        ['bpmn:ExclusiveGateway', 'bpmn-icon-gateway-xor'],
+        ['bpmn:ParallelGateway', 'bpmn-icon-gateway-parallel'],
+        ['bpmn:InclusiveGateway', 'bpmn-icon-gateway-or'],
+        ['bpmn:EventBasedGateway', 'bpmn-icon-gateway-eventbased'],
+        ['bpmn:SequenceFlow', 'bpmn-icon-connection'],
+        ['bpmn:MessageFlow', 'bpmn-icon-connection'],
+        ['bpmn:DataObjectReference', 'bpmn-icon-data-object'],
+        ['bpmn:DataStoreReference', 'bpmn-icon-data-store'],
+        ['bpmn:TextAnnotation', 'bpmn-icon-text-annotation'],
+        ['bpmn:Participant', 'bpmn-icon-participant'],
+        ['bpmn:Lane', 'bpmn-icon-lane'],
+        ['bpmn:Group', 'bpmn-icon-group']
+    ];
+
+    for (const [type, icon] of iconMap) {
+        if (bo.$instanceOf(type)) return icon;
+    }
+
+    return 'bpmn-icon-task';
+}
+
+function getElementGroup(element) {
+    const bo = element && element.businessObject;
+    if (!bo) return 'activities';
+
+    if (bo.$instanceOf('bpmn:Event')) return 'events';
+    if (bo.$instanceOf('bpmn:Activity')) return 'activities';
+    if (bo.$instanceOf('bpmn:Gateway')) return 'gateways';
+    if (bo.$instanceOf('bpmn:DataObjectReference') ||
+        bo.$instanceOf('bpmn:DataStoreReference') ||
+        bo.$instanceOf('bpmn:TextAnnotation')) return 'data';
+    if (bo.$instanceOf('bpmn:Participant') ||
+        bo.$instanceOf('bpmn:Lane')) return 'pools';
+    if (bo.$instanceOf('bpmn:SequenceFlow') ||
+        bo.$instanceOf('bpmn:MessageFlow')) return 'flows';
+
+    return 'activities';
+}
+
+function getIconColor(element) {
+    const group = getElementGroup(element);
+
+    switch (group) {
+        case 'events': return '#239B56';
+        case 'activities': return '#2874A6';
+        case 'gateways': return '#D4AC0D';
+        case 'data': return '#884EA0';
+        case 'pools': return '#566573';
+        case 'flows': return '#566573';
+        default: return '#2874A6';
+    }
+}
+
+function renderElementCard(element, container) {
+    if (!element || !element.businessObject) return;
+
+    const color = getIconColor(element);
+
+    const card = document.createElement('div');
+    card.className = 'bpr-element-card';
+
+    const icon = document.createElement('div');
+    icon.className = 'bpr-element-card-icon';
+    icon.style.color = color;
+    icon.style.borderColor = color;
+    icon.style.background = color + '14';
+    icon.innerHTML = `<span class="bpmn-icon ${getElementIconClass(element)}"></span>`;
+    card.appendChild(icon);
+
+    const info = document.createElement('div');
+    info.className = 'bpr-element-card-info';
+
+    const title = document.createElement('div');
+    title.className = 'bpr-element-card-title';
+    title.textContent = getElementTypeTitle(element);
+    info.appendChild(title);
+
+    card.appendChild(info);
+    container.appendChild(card);
 }
 
 function createField(label, key, value, type = 'text') {
@@ -346,14 +439,29 @@ function updateElementName(element, value) {
     modeling.updateLabel(element, value);
 }
 
+
 function updateDocumentation(element, value) {
-    const documentation = value.trim() ? [moddle.create('bpmn:Documentation', { text: value })] : [];
+    const existingDocs = element.businessObject.documentation || [];
+    const preservedDataRoles = existingDocs
+        .map(d => d.text || '')
+        .filter(t => /dataRole:(input|output)/.test(t));
+
+    const newTexts = [];
+    if (value.trim()) newTexts.push(value.trim());
+    preservedDataRoles.forEach(t => {
+        if (!newTexts.includes(t)) newTexts.push(t);
+    });
+
+    const documentation = newTexts.map(text => moddle.create('bpmn:Documentation', { text }));
     modeling.updateProperties(element, { documentation });
 }
 
 function getDocumentation(element) {
     const docs = element.businessObject.documentation || [];
-    return docs.map(doc => doc.text || '').join('\n');
+    return docs
+        .map(doc => doc.text || '')
+        .filter(t => !/dataRole:(input|output)/.test(t))
+        .join('\n');
 }
 
 function validateProbabilityInput(input, businessObject, key) {
@@ -426,21 +534,16 @@ function renderMultipleEventEditor(element, container) {
         warn.style.color = '#A04000';
         warn.textContent = 'Параллельное составное событие может быть только ловящим (стартовым, промежуточным обрабатывающим или граничным).';
         section.appendChild(warn);
-        modeling.updateProperties(element, { parallelMultiple: false });
     }
 
-    const currentTypes = new Set(
-        (bo.eventDefinitions || []).map(d => d.$type)
-    );
+    const currentTypes = new Set((bo.eventDefinitions || []).map(d => d.$type));
 
     function collectSelected() {
         const selected = [];
         INNER_EVENT_DEFINITIONS.forEach(d => {
             if (isParallel && !d.catching) return;
             if (isThrowing && !d.throwing) return;
-            const cb = section.querySelector(
-                '#chk-multi-' + d.type.replace(/[^a-zA-Z]/g, '')
-            );
+            const cb = section.querySelector('#chk-multi-' + d.type.replace(/[^a-zA-Z]/g, ''));
             if (cb && cb.checked) selected.push(d.type);
         });
         return selected;
@@ -488,16 +591,14 @@ function renderProperties(element) {
         return;
     }
 
+    renderElementCard(element, propertiesContent);
+
     const businessObject = element.businessObject;
 
     const bpmnSection = document.createElement('div');
     const bpmnTitle = document.createElement('h5');
     bpmnTitle.textContent = 'BPMN';
     bpmnSection.appendChild(bpmnTitle);
-
-    const idField = createField('Идентификатор', 'id', businessObject.id);
-    idField.input.disabled = true;
-    bpmnSection.appendChild(idField.wrapper);
 
     const nameField = createField('Название', 'name', businessObject.name);
     nameField.input.addEventListener('change', () => updateElementName(element, nameField.input.value));
@@ -548,121 +649,6 @@ function renderProperties(element) {
         addBprField('Количество исполнителей', 'resourceCount');
         addBprField('Роль исполнителя', 'resourceRole', 'text');
         addBprField('Вероятность успешного выполнения (%)', 'successProbability');
-
-        const markerSection = document.createElement('div');
-        markerSection.className = 'bpr-section';
-        markerSection.style.marginTop = '20px';
-        markerSection.style.borderTop = '1px solid #eee';
-        markerSection.style.paddingTop = '15px';
-
-        const markerTitle = document.createElement('h5');
-        markerTitle.textContent = 'Маркеры выполнения (BPMN)';
-        markerTitle.style.marginBottom = '10px';
-        markerSection.appendChild(markerTitle);
-
-        const loopWrapper = document.createElement('div');
-        loopWrapper.className = 'bpr-field checkbox-field';
-        const loopInput = document.createElement('input');
-        loopInput.type = 'checkbox';
-        loopInput.id = 'chk-loop';
-        const isLoop = businessObject.loopCharacteristics &&
-            businessObject.loopCharacteristics.$type === 'bpmn:StandardLoopCharacteristics';
-        loopInput.checked = isLoop;
-        const loopLabel = document.createElement('label');
-        loopLabel.htmlFor = 'chk-loop';
-        loopLabel.textContent = 'Циклическая (Standard Loop)';
-        loopWrapper.appendChild(loopInput);
-        loopWrapper.appendChild(loopLabel);
-        markerSection.appendChild(loopWrapper);
-
-        loopInput.addEventListener('change', () => {
-            if (loopInput.checked) {
-                const loop = moddle.create('bpmn:StandardLoopCharacteristics');
-                modeling.updateProperties(element, { loopCharacteristics: loop });
-            } else {
-                modeling.updateProperties(element, { loopCharacteristics: undefined });
-            }
-        });
-
-        const miWrapper = document.createElement('div');
-        miWrapper.className = 'bpr-field checkbox-field';
-        const miInput = document.createElement('input');
-        miInput.type = 'checkbox';
-        miInput.id = 'chk-mi';
-        const isMI = businessObject.loopCharacteristics &&
-            businessObject.loopCharacteristics.$type === 'bpmn:MultiInstanceLoopCharacteristics';
-        miInput.checked = isMI;
-        const miLabel = document.createElement('label');
-        miLabel.htmlFor = 'chk-mi';
-        miLabel.textContent = 'Множественные экземпляры (Multi-Instance)';
-        miWrapper.appendChild(miInput);
-        miWrapper.appendChild(miLabel);
-        markerSection.appendChild(miWrapper);
-
-        const miTypeWrapper = document.createElement('div');
-        miTypeWrapper.className = 'bpr-field';
-        miTypeWrapper.style.display = miInput.checked ? 'block' : 'none';
-        miTypeWrapper.style.marginLeft = '24px';
-
-        const miTypeLabel = document.createElement('label');
-        miTypeLabel.textContent = 'Тип:';
-        miTypeLabel.style.fontSize = '12px';
-        miTypeLabel.style.fontWeight = 'normal';
-
-        const miTypeSelect = document.createElement('select');
-        miTypeSelect.style.width = '100%';
-        miTypeSelect.style.padding = '5px';
-        miTypeSelect.style.marginTop = '5px';
-        miTypeSelect.innerHTML = `
-            <option value="false">Параллельные</option>
-            <option value="true">Последовательные</option>
-        `;
-        if (businessObject.loopCharacteristics && businessObject.loopCharacteristics.isSequential) {
-            miTypeSelect.value = 'true';
-        }
-
-        miTypeWrapper.appendChild(miTypeLabel);
-        miTypeWrapper.appendChild(miTypeSelect);
-        markerSection.appendChild(miTypeWrapper);
-
-        miInput.addEventListener('change', () => {
-            if (miInput.checked) {
-                const mi = moddle.create('bpmn:MultiInstanceLoopCharacteristics', { isSequential: false });
-                modeling.updateProperties(element, { loopCharacteristics: mi });
-                miTypeWrapper.style.display = 'block';
-            } else {
-                modeling.updateProperties(element, { loopCharacteristics: undefined });
-                miTypeWrapper.style.display = 'none';
-            }
-        });
-
-        miTypeSelect.addEventListener('change', () => {
-            if (miInput.checked) {
-                const mi = moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
-                    isSequential: miTypeSelect.value === 'true'
-                });
-                modeling.updateProperties(element, { loopCharacteristics: mi });
-            }
-        });
-
-        const compWrapper = document.createElement('div');
-        compWrapper.className = 'bpr-field checkbox-field';
-        const compInput = document.createElement('input');
-        compInput.type = 'checkbox';
-        compInput.id = 'chk-comp';
-        compInput.checked = !!businessObject.isForCompensation;
-        const compLabel = document.createElement('label');
-        compLabel.htmlFor = 'chk-comp';
-        compLabel.textContent = 'Компенсация';
-        compWrapper.appendChild(compInput);
-        compWrapper.appendChild(compLabel);
-        markerSection.appendChild(compWrapper);
-
-        compInput.addEventListener('change', () => {
-            modeling.updateProperties(element, { isForCompensation: compInput.checked });
-        });
-
-        bprSection.appendChild(markerSection);
     }
 
     if (isType(element, 'bpmn:Event')) {
@@ -691,51 +677,6 @@ function renderProperties(element) {
         renderMultipleEventEditor(element, propertiesContent);
     }
 
-    if (isType(element, 'bpmn:BoundaryEvent') || isType(element, 'bpmn:StartEvent')) {
-        const nonInterruptingSection = document.createElement('div');
-        nonInterruptingSection.className = 'bpr-section';
-        nonInterruptingSection.style.marginTop = '20px';
-        nonInterruptingSection.style.borderTop = '1px solid #eee';
-        nonInterruptingSection.style.paddingTop = '15px';
-
-        const nonInterruptingTitle = document.createElement('h5');
-        nonInterruptingTitle.textContent = 'Прерывание';
-        nonInterruptingTitle.style.marginBottom = '10px';
-        nonInterruptingSection.appendChild(nonInterruptingTitle);
-
-        const niWrapper = document.createElement('div');
-        niWrapper.className = 'bpr-field checkbox-field';
-
-        const niInput = document.createElement('input');
-        niInput.type = 'checkbox';
-        niInput.id = 'chk-non-interrupting';
-
-        if (isType(element, 'bpmn:BoundaryEvent')) {
-            niInput.checked = businessObject.cancelActivity === false;
-        } else {
-            niInput.checked = businessObject.isInterrupting === false;
-        }
-
-        const niLabel = document.createElement('label');
-        niLabel.htmlFor = 'chk-non-interrupting';
-        niLabel.textContent = 'Непрерывающее (пунктирная рамка)';
-
-        niWrapper.appendChild(niInput);
-        niWrapper.appendChild(niLabel);
-        nonInterruptingSection.appendChild(niWrapper);
-
-        niInput.addEventListener('change', () => {
-            if (isType(element, 'bpmn:BoundaryEvent')) {
-                modeling.updateProperties(element, { cancelActivity: !niInput.checked });
-            } else {
-                modeling.updateProperties(element, { isInterrupting: !niInput.checked });
-            }
-            refreshEventGraphics(element);
-        });
-
-        propertiesContent.appendChild(nonInterruptingSection);
-    }
-
     if (isType(element, 'bpmn:Gateway')) {
         const result = validateGateway(element, elementRegistry);
         if (!result.valid) {
@@ -757,9 +698,7 @@ bpmnModeler.on('selection.changed', event => renderProperties(event.newSelection
 async function initializeBpmn() {
     try {
         await bpmnModeler.createDiagram();
-        setTimeout(() => {
-            scheduleFullRecolor(true);
-        }, 50);
+        setTimeout(() => scheduleFullRecolor(), 50);
         console.log('BPMN-редактор инициализирован!');
     } catch (error) {
         console.error('Ошибка создания BPMN-диаграммы:', error);
@@ -789,16 +728,11 @@ if (saveBtn) {
                 return;
             }
 
-            const data = {
-                name: name,
-                xml: xml
-            };
+            const data = { name: name, xml: xml };
 
             const response = await fetch(`/api/process/${selectedId}`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
 
@@ -857,11 +791,7 @@ if (saveVersionBtn) {
             const { xml } = await bpmnModeler.saveXML({ format: true });
             const name = diagramNameInput?.value.trim() || "Без названия";
 
-            const data = {
-                name: name,
-                xml: xml,
-                parentId: selectedId
-            };
+            const data = { name: name, xml: xml, parentId: selectedId };
 
             const response = await fetch('/api/process/save', {
                 method: 'POST',
@@ -912,11 +842,7 @@ async function loadDiagramList() {
 async function loadDiagram(xml) {
     try {
         await bpmnModeler.importXML(xml);
-
-        setTimeout(() => {
-            scheduleFullRecolor(true);
-        }, 50);
-
+        setTimeout(() => scheduleFullRecolor(), 50);
         console.log("Схема успешно загружена!");
     } catch (err) {
         console.error("Ошибка при импорте схемы:", err);
@@ -933,9 +859,7 @@ if (deleteBtn) {
                 return;
             }
 
-            const response = await fetch(`/api/process/${diagram_id}`, {
-                method: 'DELETE'
-            });
+            const response = await fetch(`/api/process/${diagram_id}`, { method: 'DELETE' });
             if (!response.ok) throw new Error('Ошибка удаления диаграммы');
 
             await bpmnModeler.createDiagram();
@@ -953,7 +877,6 @@ if (deleteBtn) {
 if (diagramSelect) {
     diagramSelect.addEventListener('change', async (e) => {
         const id = e.target.value;
-
         if (!id) return;
 
         try {
@@ -961,9 +884,7 @@ if (diagramSelect) {
             if (!response.ok) throw new Error('Ошибка получения схемы');
 
             const process = await response.json();
-
             await loadDiagram(process.bpmnXml);
-
             if (diagramNameInput) diagramNameInput.value = process.name;
         } catch (error) {
             console.error('Ошибка загрузки схемы:', error);
@@ -988,10 +909,7 @@ startWhenReady(loadDiagramList);
 
 let isHighlighting = false;
 
-const GATEWAY_ERROR_COLOR = {
-    stroke: '#E67E22',
-    fill: '#FDEBD0'
-};
+const GATEWAY_ERROR_COLOR = { stroke: '#E67E22', fill: '#FDEBD0' };
 
 function highlightInvalidGateways() {
     if (isHighlighting) return;
@@ -1002,9 +920,7 @@ function highlightInvalidGateways() {
 
         elementRegistry.filter(el =>
             el.businessObject && el.businessObject.$instanceOf('bpmn:Gateway')
-        ).forEach(el => {
-            applyElementColor(el);
-        });
+        ).forEach(el => applyElementColor(el));
 
         results.forEach(({ element, errors }) => {
             modeling.setColor(element, GATEWAY_ERROR_COLOR);
@@ -1055,5 +971,24 @@ eventBus.on('element.dblclick', (event) => {
     if (bo.$instanceOf('bpmn:CallActivity')) {
         const called = bo.calledElement || '（не указан）';
         alert(`Вызов внешнего процесса: ${called}\nДетали нужно смотреть во внешнем определении процесса.`);
+    }
+});
+
+// ======================
+// Закрытие/открытие панели свойств
+// ======================
+
+const propertiesPanel = document.getElementById('bpmn-properties-panel');
+const propertiesCloseBtn = document.getElementById('bpmn-properties-close');
+
+if (propertiesCloseBtn && propertiesPanel) {
+    propertiesCloseBtn.addEventListener('click', () => {
+        propertiesPanel.classList.add('is-closed');
+    });
+}
+
+bpmnModeler.on('selection.changed', (event) => {
+    if (event.newSelection && event.newSelection.length > 0 && propertiesPanel) {
+        propertiesPanel.classList.remove('is-closed');
     }
 });

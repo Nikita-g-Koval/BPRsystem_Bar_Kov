@@ -19,6 +19,17 @@ export default function CustomPaletteProvider(
     this.globalConnect = globalConnect;
 
     palette.registerProvider(this);
+
+    let attempts = 0;
+    const tryBuild = () => {
+        const container = document.getElementById('bpmn-container');
+        if (container) {
+            buildCustomPalette(this, container);
+        } else if (attempts++ < 50) {
+            setTimeout(tryBuild, 50);
+        }
+    };
+    setTimeout(tryBuild, 0);
 }
 
 CustomPaletteProvider.$inject = [
@@ -34,315 +45,268 @@ CustomPaletteProvider.$inject = [
 ];
 
 CustomPaletteProvider.prototype.getPaletteEntries = function () {
-    const create = this.create;
-    const elementFactory = this.elementFactory;
-    const translate = this.translate;
-    const moddle = this.moddle;
-    const handTool = this.handTool;
-    const lassoTool = this.lassoTool;
-    const spaceTool = this.spaceTool;
-    const globalConnect = this.globalConnect;
+    return {};
+};
 
-    // ======================
-    // Фабрика действий палитры
-    // ======================
-    function createAction(type, icon, title, options = {}) {
-        function createElement(event) {
-            // --- Пул ---
-            if (type === 'bpmn:Participant') {
-                const shape = elementFactory.createParticipantShape({
-                    type: 'bpmn:Participant',
-                    isExpanded: options.isExpanded !== false
-                });
-                create.start(event, shape);
-                return;
-            }
+// ======================
+// Цвета по группам
+// ======================
 
-            let businessObject = null;
+const GROUP_COLORS = {
+    events: '#239B56',
+    activities: '#2874A6',
+    gateways: '#D4AC0D',
+    data: '#884EA0',
+    collaboration: '#566573'
+};
 
-            // --- События с eventDefinition ---
-            if (options.eventDefinitionType) {
-                businessObject = moddle.create(type, {});
-                const def = moddle.create(options.eventDefinitionType, {});
-                def.$parent = businessObject;
-                businessObject.eventDefinitions = [def];
-            }
+// ======================
+// Кастомная боковая панель
+// ======================
 
-            // --- DataObjectReference ---
-            if (type === 'bpmn:DataObjectReference') {
-                const dataObject = moddle.create('bpmn:DataObject', {
-                    isCollection: !!options.isCollection
-                });
-                businessObject = moddle.create('bpmn:DataObjectReference', {
-                    dataObjectRef: dataObject
-                });
-            }
+function buildCustomPalette(provider, canvasContainer) {
+    if (document.getElementById('custom-bpmn-sidebar')) return;
 
-            // --- DataStoreReference ---
-            if (type === 'bpmn:DataStoreReference') {
-                const dataStore = moddle.create('bpmn:DataStore', {});
-                businessObject = moddle.create('bpmn:DataStoreReference', {
-                    dataStoreRef: dataStore
-                });
-            }
+    const stdPalette = document.querySelector('.djs-palette');
+    if (stdPalette) stdPalette.style.display = 'none';
 
-            // --- Создание shape ---
-            if (businessObject) {
-                const shape = elementFactory.createShape({
-                    type: businessObject.$type,
-                    businessObject: businessObject,
-                    isExpanded: options.isExpanded
-                });
-                create.start(event, shape);
-            } else {
-                const shape = elementFactory.createShape({
-                    type,
-                    isExpanded: options.isExpanded
-                });
-                create.start(event, shape);
+    const sidebar = document.createElement('div');
+    sidebar.id = 'custom-bpmn-sidebar';
+    sidebar.className = 'custom-bpmn-sidebar';
+
+    const toolsCol = document.createElement('div');
+    toolsCol.className = 'custom-sidebar-tools';
+    sidebar.appendChild(toolsCol);
+
+    const groupsCol = document.createElement('div');
+    groupsCol.className = 'custom-sidebar-groups';
+    sidebar.appendChild(groupsCol);
+
+    const tools = [
+        { icon: 'bpmn-icon-hand-tool', title: 'Рука (панорамирование) H', action: (e) => provider.handTool.activateHand(e) },
+        { icon: 'bpmn-icon-lasso-tool', title: 'Лассо (выделение) L', action: (e) => provider.lassoTool.activateSelection(e) },
+        { icon: 'bpmn-icon-space-tool', title: 'Перемещение холста S', action: (e) => provider.spaceTool.activateSelection(e) },
+        { icon: 'bpmn-icon-connection-multi', title: 'Глобальная связь C', action: (e) => provider.globalConnect.toggle(e) }
+    ];
+
+    tools.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'custom-tool-btn';
+        btn.title = provider.translate(t.title);
+        btn.innerHTML = `<span class="bpmn-icon ${t.icon}"></span>`;
+        btn.addEventListener('click', (e) => t.action(e));
+        toolsCol.appendChild(btn);
+    });
+
+    const groups = [
+        {
+            name: 'СОБЫТИЯ',
+            colorKey: 'events',
+            items: [
+                { icon: 'bpmn-icon-start-event-none', label: 'Начало', create: (e) => createElement(provider, e, 'bpmn:StartEvent') },
+                { icon: 'bpmn-icon-intermediate-event-catch-timer', label: 'Таймер (промежуточный)', create: (e) => createElement(provider, e, 'bpmn:IntermediateCatchEvent', { eventDefinitionType: 'bpmn:TimerEventDefinition' }) },
+                { icon: 'bpmn-icon-intermediate-event-throw-message', label: 'Отправка сообщения', create: (e) => createElement(provider, e, 'bpmn:IntermediateThrowEvent', { eventDefinitionType: 'bpmn:MessageEventDefinition' }) },
+                { icon: 'bpmn-icon-end-event-none', label: 'Конец', create: (e) => createElement(provider, e, 'bpmn:EndEvent') }
+            ]
+        },
+        {
+            name: 'ЗАДАЧИ',
+            colorKey: 'activities',
+            items: [
+                { icon: 'bpmn-icon-task', label: 'Обычная', create: (e) => createElement(provider, e, 'bpmn:Task') },
+                { icon: 'bpmn-icon-user-task', label: 'Пользовательская', create: (e) => createElement(provider, e, 'bpmn:UserTask') },
+                { icon: 'bpmn-icon-service-task', label: 'Сервисная', create: (e) => createElement(provider, e, 'bpmn:ServiceTask') },
+                { icon: 'bpmn-icon-script-task', label: 'Скриптовая', create: (e) => createElement(provider, e, 'bpmn:ScriptTask') },
+                { icon: 'bpmn-icon-manual-task', label: 'Ручная', create: (e) => createElement(provider, e, 'bpmn:ManualTask') },
+                { icon: 'bpmn-icon-subprocess-expanded', label: 'Развернутый подпроцесс', create: (e) => createElement(provider, e, 'bpmn:SubProcess', { isExpanded: true }) }
+            ]
+        },
+        {
+            name: 'ШЛЮЗЫ',
+            colorKey: 'gateways',
+            items: [
+                { icon: 'bpmn-icon-gateway-xor', label: 'Эксклюзивный XOR', create: (e) => createElement(provider, e, 'bpmn:ExclusiveGateway') },
+                { icon: 'bpmn-icon-gateway-parallel', label: 'Параллельный AND', create: (e) => createElement(provider, e, 'bpmn:ParallelGateway') },
+                { icon: 'bpmn-icon-gateway-or', label: 'Инклюзивный OR', create: (e) => createElement(provider, e, 'bpmn:InclusiveGateway') },
+                { icon: 'bpmn-icon-gateway-eventbased', label: 'Событийный', create: (e) => createElement(provider, e, 'bpmn:EventBasedGateway') }
+            ]
+        },
+        {
+            name: 'ДАННЫЕ',
+            colorKey: 'data',
+            items: [
+                { icon: 'bpmn-icon-data-object', label: 'Объект данных', create: (e) => createElement(provider, e, 'bpmn:DataObjectReference') },
+                { icon: 'bpmn-icon-data-store', label: 'Хранилище данных', create: (e) => createElement(provider, e, 'bpmn:DataStoreReference') },
+                { icon: 'bpmn-icon-text-annotation', label: 'Текстовая аннотация', create: (e) => createElement(provider, e, 'bpmn:TextAnnotation') },
+                { icon: 'bpmn-icon-group', label: 'Группа элементов', create: (e) => createElement(provider, e, 'bpmn:Group') }
+            ]
+        },
+        {
+            name: 'СОВМЕСТНАЯ РАБОТА',
+            colorKey: 'collaboration',
+            items: [
+                { icon: 'bpmn-icon-participant', label: 'Пул (участник процесса)', create: (e) => createElement(provider, e, 'bpmn:Participant', { isExpanded: true }) }
+            ]
+        }
+    ];
+
+    groups.forEach(group => {
+        const color = GROUP_COLORS[group.colorKey] || '#566573';
+
+        const groupEl = document.createElement('div');
+        groupEl.className = 'custom-group';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'custom-group-title';
+        titleEl.innerHTML = `<span class="custom-group-minus">−</span> ${group.name}`;
+        groupEl.appendChild(titleEl);
+
+        const entriesEl = document.createElement('div');
+        entriesEl.className = 'custom-group-entries';
+
+        group.items.forEach(item => {
+            const entry = document.createElement('div');
+            entry.className = 'custom-entry';
+            entry.title = provider.translate(item.label);
+
+            const iconWrap = document.createElement('span');
+            iconWrap.className = 'custom-entry-icon';
+            iconWrap.style.color = color;
+            iconWrap.style.borderColor = color;
+            iconWrap.innerHTML = `<span class="bpmn-icon ${item.icon}"></span>`;
+            entry.appendChild(iconWrap);
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'custom-entry-label';
+            labelEl.textContent = provider.translate(item.label);
+            entry.appendChild(labelEl);
+
+            entry.addEventListener('click', (e) => item.create(e));
+            entry.addEventListener('dragstart', (e) => {
+                e.preventDefault();
+                item.create(e);
+            });
+
+            entriesEl.appendChild(entry);
+        });
+
+        groupEl.appendChild(entriesEl);
+        groupsCol.appendChild(groupEl);
+    });
+
+    canvasContainer.parentElement.insertBefore(sidebar, canvasContainer);
+}
+
+// ======================
+// Создание элемента
+// ======================
+
+function getRootScope(moddle, elementFactory) {
+    try {
+        const modeler = window.bpmnModeler;
+        if (modeler) {
+            const canvas = modeler.get('canvas');
+            const root = canvas.getRootElement();
+            if (root && root.businessObject) return root.businessObject;
+        }
+    } catch (e) {
+    }
+    return null;
+}
+
+function getDefinitions(moddle) {
+    try {
+        const modeler = window.bpmnModeler;
+        if (modeler) {
+            const canvas = modeler.get('canvas');
+            const root = canvas.getRootElement();
+            if (root && root.businessObject) {
+                const bo = root.businessObject;
+                if (bo.$type === 'bpmn:Definitions') return bo;
+                if (bo.$parent && bo.$parent.$type === 'bpmn:Definitions') return bo.$parent;
+                let p = bo.$parent;
+                while (p && p.$type !== 'bpmn:Definitions') p = p.$parent;
+                if (p) return p;
             }
         }
+    } catch (e) {
+    }
+    return null;
+}
 
-        return {
-            group: options.group || 'activity',
-            className: icon,
-            title: translate(title),
-            action: {
-                click: createElement,
-                dragstart: createElement
-            }
-        };
+function ensureDataObject(moddle, dataObject) {
+    const rootBo = getRootScope(moddle);
+    if (!rootBo) return;
+    const processBo = rootBo.$type === 'bpmn:Process' ? rootBo :
+        (rootBo.$parent && rootBo.$parent.$type === 'bpmn:Process' ? rootBo.$parent : null);
+    if (!processBo) return;
+
+    const flowElements = processBo.get('flowElements') || [];
+    if (!flowElements.includes(dataObject)) {
+        flowElements.push(dataObject);
+        processBo.set('flowElements', flowElements);
+    }
+}
+
+function ensureDataStore(moddle, dataStore) {
+    const defs = getDefinitions(moddle);
+    if (!defs) return;
+    const rootElements = defs.get('rootElements') || [];
+    if (!rootElements.includes(dataStore)) {
+        rootElements.push(dataStore);
+        defs.set('rootElements', rootElements);
+    }
+}
+function createElement(provider, event, type, options = {}) {
+    const { create, elementFactory, moddle } = provider;
+
+    if (type === 'bpmn:Participant') {
+        const shape = elementFactory.createParticipantShape({
+            type: 'bpmn:Participant',
+            isExpanded: options.isExpanded !== false
+        });
+        create.start(event, shape);
+        return;
     }
 
-    // ======================
-    // Записи палитры
-    // ======================
-    return {
-        // ИНСТРУМЕНТЫ (group: 'tools') 
-        'hand-tool': {
-            group: 'tools',
-            className: 'bpmn-icon-hand-tool',
-            title: translate('Рука (панорамирование) H'),
-            action: {
-                click: function (event) {
-                    handTool.activateHand(event);
-                }
-            }
-        },
+    const shape = elementFactory.createShape({
+        type,
+        isExpanded: options.isExpanded
+    });
 
-        'lasso-tool': {
-            group: 'tools',
-            className: 'bpmn-icon-lasso-tool',
-            title: translate('Лассо (выделение) L'),
-            action: {
-                click: function (event) {
-                    lassoTool.activateSelection(event);
-                }
-            }
-        },
-
-        'space-tool': {
-            group: 'tools',
-            className: 'bpmn-icon-space-tool',
-            title: translate('Перемещение холста S'),
-            action: {
-                click: function (event) {
-                    spaceTool.activateSelection(event);
-                }
-            }
-        },
-
-        'global-connect-tool': {
-            group: 'tools',
-            className: 'bpmn-icon-connection-multi',
-            title: translate('Глобальная связь C'),
-            action: {
-                click: function (event) {
-                    globalConnect.toggle(event);
-                }
-            }
-        },
-
-        'tool-separator': {
-            group: 'tools',
-            separator: true
-        },
-
-        // СОБЫТИЯ (group: 'event')
-        'create.start-event': {
-            ...createAction(
-                'bpmn:StartEvent',
-                'bpmn-icon-start-event-none',
-                'Начальное событие'
-            ),
-            group: 'event'
-        },
-
-        'create.timer-event': {
-            ...createAction(
-                'bpmn:IntermediateCatchEvent',
-                'bpmn-icon-intermediate-event-catch-timer',
-                'Промежуточное событие — таймер',
-                { eventDefinitionType: 'bpmn:TimerEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.message-event': {
-            ...createAction(
-                'bpmn:IntermediateThrowEvent',
-                'bpmn-icon-intermediate-event-throw-message',
-                'Событие отправки сообщения',
-                { eventDefinitionType: 'bpmn:MessageEventDefinition' }
-            ),
-            group: 'event'
-        },
-
-        'create.end-event': {
-            ...createAction(
-                'bpmn:EndEvent',
-                'bpmn-icon-end-event-none',
-                'Конечное событие'
-            ),
-            group: 'event'
-        },
-
-        'event-separator': {
-            group: 'event',
-            separator: true
-        },
-
-        // ЗАДАЧИ (group: 'activity')
-        'create.task': createAction(
-            'bpmn:Task',
-            'bpmn-icon-task',
-            'Обычная задача'
-        ),
-
-        'create.user-task': createAction(
-            'bpmn:UserTask',
-            'bpmn-icon-user-task',
-            'Пользовательская задача'
-        ),
-
-        'create.service-task': createAction(
-            'bpmn:ServiceTask',
-            'bpmn-icon-service-task',
-            'Сервисная задача'
-        ),
-
-        'create.script-task': createAction(
-            'bpmn:ScriptTask',
-            'bpmn-icon-script-task',
-            'Скриптовая задача'
-        ),
-
-        'create.manual-task': createAction(
-            'bpmn:ManualTask',
-            'bpmn-icon-manual-task',
-            'Ручная задача'
-        ),
-
-        'create.subprocess': createAction(
-            'bpmn:SubProcess',
-            'bpmn-icon-subprocess-expanded',
-            'Развернутый подпроцесс',
-            { isExpanded: true }
-        ),
-
-        'activity-separator': {
-            group: 'activity',
-            separator: true
-        },
-
-        // ШЛЮЗЫ (group: 'gateway')
-        'create.exclusive-gateway': {
-            ...createAction(
-                'bpmn:ExclusiveGateway',
-                'bpmn-icon-gateway-xor',
-                'Эксклюзивный шлюз XOR'
-            ),
-            group: 'gateway'
-        },
-
-        'create.parallel-gateway': {
-            ...createAction(
-                'bpmn:ParallelGateway',
-                'bpmn-icon-gateway-parallel',
-                'Параллельный шлюз AND'
-            ),
-            group: 'gateway'
-        },
-
-        'create.inclusive-gateway': {
-            ...createAction(
-                'bpmn:InclusiveGateway',
-                'bpmn-icon-gateway-or',
-                'Инклюзивный шлюз OR'
-            ),
-            group: 'gateway'
-        },
-
-        'create.event-gateway': {
-            ...createAction(
-                'bpmn:EventBasedGateway',
-                'bpmn-icon-gateway-eventbased',
-                'Событийный шлюз'
-            ),
-            group: 'gateway'
-        },
-
-        'gateway-separator': {
-            group: 'gateway',
-            separator: true
-        },
-
-        // ДАННЫЕ И ДОПОЛНИТЕЛЬНЫЕ ЭЛЕМЕНТЫ (group: 'data')
-        'create.data-object': {
-            ...createAction(
-                'bpmn:DataObjectReference',
-                'bpmn-icon-data-object',
-                'Объект данных'
-            ),
-            group: 'data'
-        },
-
-        'create.data-store': {
-            ...createAction(
-                'bpmn:DataStoreReference',
-                'bpmn-icon-data-store',
-                'Хранилище данных'
-            ),
-            group: 'data'
-        },
-
-        'create.text-annotation': {
-            ...createAction(
-                'bpmn:TextAnnotation',
-                'bpmn-icon-text-annotation',
-                'Текстовая аннотация'
-            ),
-            group: 'data'
-        },
-
-        'create.group': {
-            ...createAction(
-                'bpmn:Group',
-                'bpmn-icon-group',
-                'Группа элементов'
-            ),
-            group: 'data'
-        },
-
-        // СОВМЕСТНАЯ РАБОТА (group: 'collaboration')
-        'create.participant': {
-            ...createAction(
-                'bpmn:Participant',
-                'bpmn-icon-participant',
-                'Пул (участник процесса)',
-                { isExpanded: true }
-            ),
-            group: 'collaboration'
+    if (shape.businessObject) {
+        if (options.eventDefinitionType) {
+            const def = moddle.create(options.eventDefinitionType, {});
+            shape.businessObject.set('eventDefinitions', [def]);
         }
-    };
-};
+
+        if (type === 'bpmn:DataObjectReference') {
+            const dataObject = moddle.create('bpmn:DataObject', {
+                isCollection: !!options.isCollection
+            });
+            const root = window.bpmnModeler?.get('canvas')?.getRootElement()?.businessObject;
+            const processBo = root?.$type === 'bpmn:Process' ? root : root?.$parent;
+            if (processBo && processBo.$type === 'bpmn:Process') {
+                const flowElements = processBo.get('flowElements') || [];
+                flowElements.push(dataObject);
+                processBo.set('flowElements', flowElements);
+            }
+            shape.businessObject.set('dataObjectRef', dataObject);
+        }
+
+        if (type === 'bpmn:DataStoreReference') {
+            const dataStore = moddle.create('bpmn:DataStore', {});
+            const root = window.bpmnModeler?.get('canvas')?.getRootElement()?.businessObject;
+            let defs = root;
+            while (defs && defs.$type !== 'bpmn:Definitions') defs = defs.$parent;
+            if (defs) {
+                const rootElements = defs.get('rootElements') || [];
+                rootElements.push(dataStore);
+                defs.set('rootElements', rootElements);
+            }
+            shape.businessObject.set('dataStoreRef', dataStore);
+        }
+    }
+
+    create.start(event, shape);
+}
