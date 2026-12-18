@@ -34,12 +34,16 @@ const propertiesContent = document.getElementById('bpmn-properties-content');
 const eventBus = bpmnModeler.get('eventBus');
 const overlays = bpmnModeler.get('overlays');
 
+// Копки
 const diagramNameInput = document.getElementById('diagram-name-input');
-const saveBtn = document.getElementById('save-btn');
+const updateBtn = document.getElementById('update-btn');
 const saveVersionBtn = document.getElementById('save-version-btn');
 const createNewBtn = document.getElementById('create-new-btn');
 const deleteBtn = document.getElementById('delete-btn');
 const diagramSelect = document.getElementById('diagram-select');
+
+//Чекбоксы
+const validationToggle = document.getElementById('validation-toggle');
 
 function runFullRecolor() {
     applyAllColors();
@@ -707,12 +711,54 @@ async function initializeBpmn() {
 
 initializeBpmn();
 
+// Функция валидации содержимого схемы перед сохранением
+function validateDiagram() {
+    //Если валидация выключена - возвращает пустой массив ошибок
+    if (validationToggle && !validationToggle.checked) {
+        return [];
+    }
+
+    const elementRegistry = bpmnModeler.get('elementRegistry');
+    const errors = [];
+
+    // Проверка наличия начального события
+    const startEvents = elementRegistry.filter(el =>
+        el.type === 'bpmn:StartEvent'
+    );
+
+    if (startEvents.length === 0) {
+        errors.push('На схеме отсутствует начальное событие (Start Event).');
+    }
+
+    // Проверка наличия хотя бы одной задачи (любого типа Activity), кроме подроцесса
+    const tasks = elementRegistry.filter(el =>
+        el.businessObject &&
+        el.businessObject.$instanceOf('bpmn:Activity') &&
+        el.type !== 'bpmn:SubProcess' // кроме подпроцесса
+    );
+
+    if (tasks.length === 0) {
+        errors.push('На схеме отсутствует хотя бы одна задача (Task).');
+    }
+
+    // Возвращает список ошибок
+    return errors;
+}
+
 // ======================
-// Сохранение схемы в базу данных
+// Сохранение(!!!ОБНОВЛЕНИЕ УЖЕ ИМЕЮЩЕЙСЯ, т.е. ПЕРЕЗАПИСЬ) схемы в бд
 // ======================
 
-if (saveBtn) {
-    saveBtn.addEventListener('click', async () => {
+if (updateBtn) {
+    updateBtn.addEventListener('click', async () => {
+        // Валидация схемы
+        const validationErrors = validateDiagram();
+        if (validationErrors.length > 0) {
+            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
+            return;
+        }
+
+        // Сохранение(обновление) схемы
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
 
@@ -754,6 +800,13 @@ if (saveBtn) {
 
 if (createNewBtn) {
     createNewBtn.addEventListener('click', async () => {
+        // Валидация схемы
+        const validationErrors = validateDiagram();
+        if (validationErrors.length > 0) {
+            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
+            return;
+        }
+
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
             let name = diagramNameInput?.value.trim();
@@ -780,6 +833,13 @@ if (createNewBtn) {
 
 if (saveVersionBtn) {
     saveVersionBtn.addEventListener('click', async () => {
+        // Валидация схемы
+        const validationErrors = validateDiagram();
+        if (validationErrors.length > 0) {
+            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
+            return;
+        }
+
         const selectedId = diagramSelect?.value;
 
         if (!selectedId) {
