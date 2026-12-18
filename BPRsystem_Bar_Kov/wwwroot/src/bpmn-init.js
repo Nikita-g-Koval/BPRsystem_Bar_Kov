@@ -844,11 +844,12 @@ if (updateBtn) {
             return;
         }
 
-        const selectedId = diagramSelect?.value;
-        if (!selectedId) {
-            alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"");
+        if (!isDiagramSelected()) {
+            alert("Сначала выберите схему для обновления из списка.");
             return;
         }
+
+        const selectedId = diagramSelect.value; // Теперь безопасно берем значение
 
         const data = { name: name, xml: xml };
 
@@ -884,12 +885,12 @@ if (saveVersionBtn) {
             return;
         }
 
-        const selectedId = diagramSelect?.value;
-
-        if (!selectedId) {
+        if (!isDiagramSelected()) {
             alert("Сначала выберите схему из списка, чтобы создать её версию.");
             return;
         }
+
+        const selectedId = diagramSelect.value;
 
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
@@ -900,40 +901,6 @@ if (saveVersionBtn) {
                 xml: xml,
                 parentId: selectedId // <--- Ссылаемся на текущую версию(родителя)
             };
-
-            const response = await fetch('/api/process/save', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-
-            if (response.ok) {
-                const result = await response.json();
-                alert(`Создана версия ${result.version}!`);
-                await loadDiagramList();
-                if (diagramSelect) diagramSelect.value = result.id;
-            }
-        } catch (err) {
-            console.error(err);
-            alert("Не удалось создать версию.");
-        }
-    });
-}
-
-if (saveVersionBtn) {
-    saveVersionBtn.addEventListener('click', async () => {
-        const selectedId = diagramSelect?.value;
-
-        if (!selectedId) {
-            alert("Сначала выберите схему из списка, чтобы создать её версию.");
-            return;
-        }
-
-        try {
-            const { xml } = await bpmnModeler.saveXML({ format: true });
-            const name = diagramNameInput?.value.trim() || "Без названия";
-
-            const data = { name: name, xml: xml, parentId: selectedId };
 
             const response = await fetch('/api/process/save', {
                 method: 'POST',
