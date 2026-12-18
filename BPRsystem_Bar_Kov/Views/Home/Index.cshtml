@@ -10,20 +10,19 @@
 
     <!-- Сохранить -->
     <div class="editor-dropdown">
-        <!-- Галочка включения/отключения валидации схем -->
-        <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
-            <input type="checkbox" id="validation-toggle" checked>
-            Включить валидацию схемы
-        </label>
         <button id="save-menu-btn" class="toolbar-btn" type="button">
             Сохранить
         </button>
         <div id="save-menu" class="editor-dropdown-menu" hidden>
-            <button id="save-btn" class="dropdown-item" type="button"> Сохранить изменения </button>
+            <button id="update-btn" class="dropdown-item" type="button"> Сохранить изменения </button>
             <button id="create-new-btn" class="dropdown-item" type="button"> Сохранить как новую схему</button>
         </div>
     </div>
-
+    <!-- Галочка валидации (рядом с меню сохранения) -->
+    <label class="toolbar-checkbox" title="Проверять схему перед сохранением">
+        <input type="checkbox" id="validation-toggle" checked>
+        <span>Валидация</span>
+    </label>
     <!-- Открыть -->
     <div class="editor-dropdown">
         <button id="open-menu-btn" class="toolbar-btn" type="button"> Открыть <span class="toolbar-caret">▾</span>

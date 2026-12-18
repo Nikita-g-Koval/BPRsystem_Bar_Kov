@@ -810,7 +810,7 @@ document.addEventListener('keydown', (e) => {
 if (unsavedSaveBtn) {
     unsavedSaveBtn.addEventListener('click', async () => {
         closeUnsavedModal();
-        if (saveBtn) saveBtn.click();
+        if (updateBtn) updateBtn.click();
     });
 }
 
@@ -895,7 +895,11 @@ if (saveVersionBtn) {
             const { xml } = await bpmnModeler.saveXML({ format: true });
             const name = diagramNameInput?.value.trim() || "Без названия";
 
-            const data = { name: name, xml: xml, parentId: selectedId };
+            const data = {
+                name: name,
+                xml: xml,
+                parentId: selectedId // <--- Ссылаемся на текущую версию(родителя)
+            };
 
             const response = await fetch('/api/process/save', {
                 method: 'POST',
