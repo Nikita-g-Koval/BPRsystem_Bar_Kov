@@ -821,105 +821,7 @@ if (unsavedSaveNewBtn) {
         if (createNewBtn) createNewBtn.click();
     });
 }
-// ======================
-// Сохранение(!!!ОБНОВЛЕНИЕ УЖЕ ИМЕЮЩЕЙСЯ, т.е. ПЕРЕЗАПИСЬ) схемы в бд
-// ======================
 
-if (updateBtn) {
-    updateBtn.addEventListener('click', async () => {
-        // Валидация схемы
-        const validationErrors = validateDiagram();
-        if (validationErrors.length > 0) {
-            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
-            return;
-        }
-
-        // Сохранение(обновление) схемы
-        try {
-            const { xml } = await bpmnModeler.saveXML({ format: true });
-
-        let name = diagramNameInput?.value.trim();
-        if (!name) {
-            alert("Введите название схемы");
-            return;
-        }
-
-        if (!isDiagramSelected()) {
-            alert("Сначала выберите схему для обновления из списка.");
-            return;
-        }
-
-        const selectedId = diagramSelect.value; // Теперь безопасно берем значение
-
-        const data = { name: name, xml: xml };
-
-        const response = await fetch(`/api/process/${selectedId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
-
-        if (response.ok) {
-            const result = await response.json();
-            await captureXmlSnapshot();
-            alert(`Успех! Схема сохранена с ID: ${result.id}`);
-            await loadDiagramList();
-            console.log("Ответ сервера:", result);
-        } else {
-            const errorText = await response.text();
-            alert("Ошибка при сохранении: " + errorText);
-        }
-    } catch (err) {
-        console.error('Ошибка при отправке:', err);
-        alert("Произошла ошибка при отправке схемы.");
-    }
-});
-}
-
-if (saveVersionBtn) {
-    saveVersionBtn.addEventListener('click', async () => {
-        // Валидация схемы
-        const validationErrors = validateDiagram();
-        if (validationErrors.length > 0) {
-            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
-            return;
-        }
-
-        if (!isDiagramSelected()) {
-            alert("Сначала выберите схему из списка, чтобы создать её версию.");
-            return;
-        }
-
-        const selectedId = diagramSelect.value;
-
-        try {
-            const { xml } = await bpmnModeler.saveXML({ format: true });
-            const name = diagramNameInput?.value.trim() || "Без названия";
-
-            const data = {
-                name: name,
-                xml: xml,
-                parentId: selectedId // <--- Ссылаемся на текущую версию(родителя)
-            };
-
-            const response = await fetch('/api/process/save', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-
-            if (response.ok) {
-                const result = await response.json();
-                alert(`Создана версия ${result.version}!`);
-                await loadDiagramList();
-                if (diagramSelect) diagramSelect.value = result.id;
-            }
-        } catch (err) {
-            console.error(err);
-            alert("Не удалось создать версию.");
-        }
-    });
-}
 
 // ======================
 // ЗАГРУЗКА СХЕМ ИЗ БАЗЫ ДАННЫХ
@@ -1168,6 +1070,106 @@ bpmnModeler.on('selection.changed', (event) => {
         // Скрываем блок новой схемы только если он не открыт вручную
         if (selected && !newSchemeBoxPinned) hideNewSchemeBox();
     }
+
+    // ======================
+// Сохранение(!!!ОБНОВЛЕНИЕ УЖЕ ИМЕЮЩЕЙСЯ, т.е. ПЕРЕЗАПИСЬ) схемы в бд
+// ======================
+
+if (updateBtn) {
+    updateBtn.addEventListener('click', async () => {
+        // Валидация схемы
+        const validationErrors = validateDiagram();
+        if (validationErrors.length > 0) {
+            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
+            return;
+        }
+
+        // Сохранение(обновление) схемы
+        try {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+
+        let name = diagramNameInput?.value.trim();
+        if (!name) {
+            alert("Введите название схемы");
+            return;
+        }
+
+        if (!isDiagramSelected()) {
+            alert("Сначала выберите схему для обновления из списка.");
+            return;
+        }
+
+        const selectedId = diagramSelect.value; // Теперь безопасно берем значение
+
+        const data = { name: name, xml: xml };
+
+        const response = await fetch(`/api/process/${selectedId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            await captureXmlSnapshot();
+            alert(`Успех! Схема сохранена с ID: ${result.id}`);
+            await loadDiagramList();
+            console.log("Ответ сервера:", result);
+        } else {
+            const errorText = await response.text();
+            alert("Ошибка при сохранении: " + errorText);
+        }
+    } catch (err) {
+        console.error('Ошибка при отправке:', err);
+        alert("Произошла ошибка при отправке схемы.");
+    }
+});
+}
+
+if (saveVersionBtn) {
+    saveVersionBtn.addEventListener('click', async () => {
+        // Валидация схемы
+        const validationErrors = validateDiagram();
+        if (validationErrors.length > 0) {
+            alert("Схема не может быть сохранена:\n\n" + validationErrors.join('\n'));
+            return;
+        }
+
+        if (!isDiagramSelected()) {
+            alert("Сначала выберите схему из списка, чтобы создать её версию.");
+            return;
+        }
+
+        const selectedId = diagramSelect.value;
+
+        try {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            const name = diagramNameInput?.value.trim() || "Без названия";
+
+            const data = {
+                name: name,
+                xml: xml,
+                parentId: selectedId // <--- Ссылаемся на текущую версию(родителя)
+            };
+
+            const response = await fetch('/api/process/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                alert(`Создана версия ${result.version}!`);
+                await loadDiagramList();
+                if (diagramSelect) diagramSelect.value = result.id;
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Не удалось создать версию.");
+        }
+    });
+}
 
     // ---------- Кнопка "Новая схема" ----------
 
