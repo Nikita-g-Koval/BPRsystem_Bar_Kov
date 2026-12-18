@@ -6,12 +6,6 @@ import bprDescriptor from './bpr-descriptor.json';
 import { validateAllGateways, validateGateway } from './bpmn-gateway-rules.js';
 import CustomPaletteProvider from './custom-palette.js';
 
-function EmptyPaletteProvider() { }
-EmptyPaletteProvider.$inject = ['palette'];
-EmptyPaletteProvider.prototype.getPaletteEntries = function () {
-    return {};
-};
-
 const bpmnModeler = new BpmnModeler({
     container: '#bpmn-container',
     moddleExtensions: {
@@ -708,74 +702,130 @@ async function initializeBpmn() {
 initializeBpmn();
 
 // ======================
-// Сохранение схемы в базу данных
+// Отслеживание несохранённых изменений (через сравнение XML)
 // ======================
 
-if (saveBtn) {
-    saveBtn.addEventListener('click', async () => {
-        try {
-            const { xml } = await bpmnModeler.saveXML({ format: true });
+let savedXmlSnapshot = null;  
+let diagramDirty = false;
 
-            let name = diagramNameInput?.value.trim();
-            if (!name) {
-                alert("Введите название схемы");
-                return;
-            }
+async function captureXmlSnapshot() {
+    try {
+        const { xml } = await bpmnModeler.saveXML({ format: true });
+        savedXmlSnapshot = xml;
+        diagramDirty = false;
+    } catch (e) {
+        console.error('Не удалось снять снимок XML:', e);
+    }
+}
 
-            const selectedId = diagramSelect?.value;
-            if (!selectedId) {
-                alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"");
-                return;
-            }
+async function isDiagramDirtyNow() {
+    if (!savedXmlSnapshot) return false;
+    try {
+        const { xml } = await bpmnModeler.saveXML({ format: true });
+        return xml !== savedXmlSnapshot;
+    } catch (e) {
+        return false;
+    }
+}
 
-            const data = { name: name, xml: xml };
+bpmnModeler.on('import.done', () => {
+    setTimeout(captureXmlSnapshot, 400);
+});
 
-            const response = await fetch(`/api/process/${selectedId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
+window.addEventListener('load', () => {
+    setTimeout(captureXmlSnapshot, 400);
+});
 
-            if (response.ok) {
-                const result = await response.json();
-                alert(`Успех! Схема сохранена с ID: ${result.id}`);
-                await loadDiagramList();
-                console.log("Ответ сервера:", result);
-            } else {
-                const errorText = await response.text();
-                alert("Ошибка при сохранении: " + errorText);
-            }
-        } catch (err) {
-            console.error('Ошибка при отправке:', err);
-            alert("Произошла ошибка при отправке схемы.");
-        }
+// ======================
+// Модальное окно несохранённых изменений
+// ======================
+
+const unsavedModal = document.getElementById('unsaved-modal');
+const unsavedSaveBtn = document.getElementById('unsaved-save-btn');
+const unsavedSaveNewBtn = document.getElementById('unsaved-save-new-btn');
+const unsavedCancelBtn = document.getElementById('unsaved-cancel-btn');
+
+function openUnsavedModal() {
+    if (unsavedModal) unsavedModal.hidden = false;
+}
+
+function closeUnsavedModal() {
+    if (unsavedModal) unsavedModal.hidden = true;
+}
+
+if (unsavedCancelBtn) {
+    unsavedCancelBtn.addEventListener('click', closeUnsavedModal);
+}
+
+if (unsavedModal) {
+    const backdrop = unsavedModal.querySelector('.unsaved-modal-backdrop');
+    if (backdrop) backdrop.addEventListener('click', closeUnsavedModal);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && unsavedModal && !unsavedModal.hidden) {
+        closeUnsavedModal();
+    }
+});
+
+// Сохранить изменения в текущей схеме
+if (unsavedSaveBtn) {
+    unsavedSaveBtn.addEventListener('click', async () => {
+        closeUnsavedModal();
+        if (saveBtn) saveBtn.click();
     });
 }
 
-if (createNewBtn) {
-    createNewBtn.addEventListener('click', async () => {
-        try {
-            const { xml } = await bpmnModeler.saveXML({ format: true });
-            let name = diagramNameInput?.value.trim();
-            if (!name) {
-                alert("Введите название схемы");
-                return;
-            }
-
-            const response = await fetch('/api/process/save', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name, xml: xml })
-            });
-
-            if (response.ok) {
-                const result = await response.json();
-                alert("Новая схема создана!");
-                await loadDiagramList();
-                if (diagramSelect) diagramSelect.value = result.id;
-            }
-        } catch (err) { console.error(err); }
+// Сохранить как новую
+if (unsavedSaveNewBtn) {
+    unsavedSaveNewBtn.addEventListener('click', () => {
+        closeUnsavedModal();
+        if (createNewBtn) createNewBtn.click();
     });
+}
+// ======================
+// Сохранение схемы в базу данных
+// ======================
+if (saveBtn) {
+saveBtn.addEventListener('click', async () => {
+    try {
+        const { xml } = await bpmnModeler.saveXML({ format: true });
+
+        let name = diagramNameInput?.value.trim();
+        if (!name) {
+            alert("Введите название схемы");
+            return;
+        }
+
+        const selectedId = diagramSelect?.value;
+        if (!selectedId) {
+            alert("Выберите схему из списка для обновления, если хотите создать новую, нажмите \"Создать новую\"");
+            return;
+        }
+
+        const data = { name: name, xml: xml };
+
+        const response = await fetch(`/api/process/${selectedId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            const result = await response.json();
+            await captureXmlSnapshot();
+            alert(`Успех! Схема сохранена с ID: ${result.id}`);
+            await loadDiagramList();
+            console.log("Ответ сервера:", result);
+        } else {
+            const errorText = await response.text();
+            alert("Ошибка при сохранении: " + errorText);
+        }
+    } catch (err) {
+        console.error('Ошибка при отправке:', err);
+        alert("Произошла ошибка при отправке схемы.");
+    }
+});
 }
 
 if (saveVersionBtn) {
@@ -849,7 +899,6 @@ async function loadDiagram(xml) {
         alert("Не удалось загрузить схему (возможно, поврежден XML).");
     }
 }
-
 if (deleteBtn) {
     deleteBtn.addEventListener('click', async () => {
         try {
@@ -859,12 +908,16 @@ if (deleteBtn) {
                 return;
             }
 
+            const confirmed = confirm('Удалить выбранную схему? Это действие нельзя отменить.');
+            if (!confirmed) return;
+
             const response = await fetch(`/api/process/${diagram_id}`, { method: 'DELETE' });
             if (!response.ok) throw new Error('Ошибка удаления диаграммы');
 
             await bpmnModeler.createDiagram();
             await loadDiagramList();
             if (diagramNameInput) diagramNameInput.value = '';
+            if (diagramSelect) diagramSelect.value = '';
 
             console.log("Схема успешно удалена!");
         } catch (err) {
@@ -992,3 +1045,309 @@ bpmnModeler.on('selection.changed', (event) => {
         propertiesPanel.classList.remove('is-closed');
     }
 });
+// ======================
+// UI верхнего меню: Новая схема / Сохранить / Открыть / Удалить
+// ======================
+
+(function initEditorToolbarUI() {
+    const newSchemeBtn = document.getElementById('new-scheme-btn');
+    const saveMenuBtn = document.getElementById('save-menu-btn');
+    const saveMenu = document.getElementById('save-menu');
+    const openMenuBtn = document.getElementById('open-menu-btn');
+    const openMenu = document.getElementById('open-menu');
+    const openMenuList = document.getElementById('open-menu-list');
+    const openMenuSearch = document.getElementById('open-menu-search');
+    const deleteBtn = document.getElementById('delete-btn');
+    const diagramSelect = document.getElementById('diagram-select');
+    const newSchemeBox = document.getElementById('new-scheme-box');
+    const newSchemeInput = document.getElementById('diagram-name-input');
+    const newSchemeConfirm = document.getElementById('new-scheme-confirm-btn');
+    const newSchemeCancel = document.getElementById('new-scheme-cancel-btn');
+    const createNewBtn = document.getElementById('create-new-btn');
+
+    if (!saveMenuBtn || !saveMenu) return;
+    let newSchemeBoxPinned = false;
+
+    // ---------- Утилиты ----------
+
+    function closeAllMenus() {
+        saveMenu.hidden = true;
+        saveMenuBtn.setAttribute('aria-expanded', 'false');
+
+        if (openMenu) openMenu.hidden = true;
+        if (openMenuBtn) openMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    function isDiagramSelected() {
+        return !!(diagramSelect && diagramSelect.value);
+    }
+
+    function showNewSchemeBox(clearInput = true) {
+        if (!newSchemeBox) return;
+        newSchemeBox.hidden = false;
+        newSchemeBoxPinned = true;
+        if (newSchemeInput) {
+            if (clearInput) newSchemeInput.value = '';
+            newSchemeInput.focus();
+        }
+    }
+
+    function hideNewSchemeBox() {
+        if (newSchemeBox) newSchemeBox.hidden = true;
+        newSchemeBoxPinned = false;
+    }
+
+    function updateToolbarState() {
+        const selected = isDiagramSelected();
+
+        // Удалить — только если схема выбрана
+        if (deleteBtn) deleteBtn.hidden = !selected;
+
+        // Новая схема — только если открыта сохранённая схема
+        if (newSchemeBtn) newSchemeBtn.hidden = !selected;
+
+        // Скрываем блок новой схемы только если он не открыт вручную
+        if (selected && !newSchemeBoxPinned) hideNewSchemeBox();
+    }
+
+    // ---------- Кнопка "Новая схема" ----------
+
+    function createFreshDiagram() {
+        closeAllMenus();
+        hideNewSchemeBox();
+
+        if (window.bpmnModeler) {
+            return window.bpmnModeler.createDiagram().then(async () => {
+                if (diagramSelect) diagramSelect.value = '';
+                if (newSchemeInput) newSchemeInput.value = '';
+                await captureXmlSnapshot();
+                updateToolbarState();
+            });
+        }
+        return Promise.resolve();
+    }
+
+    if (newSchemeBtn) {
+        newSchemeBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const dirty = await isDiagramDirtyNow();
+            if (dirty && isDiagramSelected()) {
+                openUnsavedModal();
+                return;
+            }
+
+            try {
+                await createFreshDiagram();
+            } catch (err) {
+                console.error('Не удалось создать новую схему:', err);
+                alert('Не удалось создать новую схему.');
+            }
+        });
+    }
+
+    // ---------- Кнопка "Сохранить" ----------
+
+    saveMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+
+        const wasOpen = !saveMenu.hidden;
+        closeAllMenus();
+
+        if (isDiagramSelected()) {
+            if (!wasOpen) {
+                saveMenu.hidden = false;
+                saveMenuBtn.setAttribute('aria-expanded', 'true');
+            }
+        } else {
+            showNewSchemeBox(true);
+            updateToolbarState();
+        }
+    });
+
+    // ---------- Пункт "Сохранить как новую схему…" ----------
+
+    if (createNewBtn) {
+        createNewBtn.addEventListener('click', () => {
+            showNewSchemeBox(true);
+        });
+    }
+
+    // ---------- Кнопка "Открыть" ----------
+
+    if (openMenuBtn && openMenu && openMenuList) {
+        openMenuBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+
+            const wasOpen = !openMenu.hidden;
+            closeAllMenus();
+            if (wasOpen) return;
+
+            openMenu.hidden = false;
+            openMenuBtn.setAttribute('aria-expanded', 'true');
+            openMenuList.innerHTML = '<p class="dropdown-empty">Загрузка списка…</p>';
+
+            if (openMenuSearch) {
+                openMenuSearch.value = '';
+                setTimeout(() => openMenuSearch.focus(), 0);
+            }
+
+            try {
+                const response = await fetch('/api/process/list');
+                if (!response.ok) throw new Error('Ошибка загрузки списка');
+                const list = await response.json();
+
+                if (!list || !list.length) {
+                    openMenuList.innerHTML = '<p class="dropdown-empty">Нет сохранённых схем</p>';
+                    return;
+                }
+
+                openMenuList.innerHTML = '';
+                const currentId = diagramSelect ? diagramSelect.value : '';
+                const items = [];
+
+                list.forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'dropdown-diagram-item' +
+                        (String(item.id) === String(currentId) ? ' is-active' : '');
+
+                    const name = document.createElement('span');
+                    name.className = 'dropdown-diagram-name';
+                    name.textContent = item.name;
+
+                    const meta = document.createElement('span');
+                    meta.className = 'dropdown-diagram-meta';
+                    const date = item.createdAt
+                        ? new Date(item.createdAt).toLocaleString()
+                        : '';
+                    meta.textContent = `V${item.version}${date ? ' • ' + date : ''}`;
+
+                    btn.appendChild(name);
+                    btn.appendChild(meta);
+
+                    btn.addEventListener('click', () => {
+                        if (diagramSelect) {
+                            diagramSelect.value = item.id;
+                            diagramSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                        closeAllMenus();
+                        hideNewSchemeBox();
+                        updateToolbarState();
+                    });
+
+                    btn.dataset.search = `${item.name} V${item.version} ${date}`.toLowerCase();
+                    items.push(btn);
+                    openMenuList.appendChild(btn);
+                });
+
+                const noMatches = document.createElement('p');
+                noMatches.className = 'dropdown-empty';
+                noMatches.textContent = 'Ничего не найдено';
+                noMatches.hidden = true;
+                openMenuList.appendChild(noMatches);
+
+                if (openMenuSearch) {
+                    const applyFilter = () => {
+                        const q = openMenuSearch.value.trim().toLowerCase();
+                        let visible = 0;
+
+                        items.forEach(btn => {
+                            const match = !q || (btn.dataset.search || '').includes(q);
+                            btn.hidden = !match;
+                            if (match) visible++;
+                        });
+
+                        noMatches.hidden = visible > 0;
+                    };
+
+                    openMenuSearch.oninput = applyFilter;
+                    applyFilter();
+                }
+            } catch (err) {
+                console.error(err);
+                openMenuList.innerHTML = '<p class="dropdown-empty">Не удалось загрузить список</p>';
+            }
+        });
+    }
+
+    // ---------- Инлайн-сохранение новой схемы ----------
+
+    if (newSchemeConfirm) {
+        newSchemeConfirm.addEventListener('click', async () => {
+            if (!newSchemeInput) return;
+
+            const name = newSchemeInput.value.trim();
+            if (!name) {
+                alert('Введите название схемы');
+                newSchemeInput.focus();
+                return;
+            }
+
+            try {
+                const { xml } = await window.bpmnModeler.saveXML({ format: true });
+
+                const response = await fetch('/api/process/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, xml })
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Ошибка сохранения');
+                }
+
+                const result = await response.json();
+                alert('Новая схема создана!');
+
+                hideNewSchemeBox();
+
+                if (typeof loadDiagramList === 'function') {
+                    await loadDiagramList();
+                }
+                if (diagramSelect) diagramSelect.value = result.id;
+
+                await captureXmlSnapshot();
+                updateToolbarState();
+            } catch (err) {
+                console.error(err);
+                alert('Не удалось сохранить новую схему.');
+            }
+        });
+    }
+
+    if (newSchemeCancel) {
+        newSchemeCancel.addEventListener('click', () => {
+            hideNewSchemeBox();
+        });
+    }
+
+    // ---------- Закрытие меню по клику вне и по Esc ----------
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.editor-dropdown')) closeAllMenus();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllMenus();
+    });
+
+    // ---------- Синхронизация состояния ----------
+
+    if (diagramSelect) {
+        diagramSelect.addEventListener('change', () => {
+            if (!newSchemeBoxPinned) hideNewSchemeBox();
+            updateToolbarState();
+        });
+
+        const observer = new MutationObserver(() => updateToolbarState());
+        observer.observe(diagramSelect, {
+            childList: true,
+            subtree: true,
+            attributes: true
+        });
+    }
+
+    // Начальное состояние
+    updateToolbarState();
+})();
