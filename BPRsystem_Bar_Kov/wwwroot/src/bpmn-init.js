@@ -841,6 +841,8 @@ function renderProperties(element) {
 
 bpmnModeler.on('selection.changed', event => {
     renderProperties(event.newSelection[0]);
+    // Обновляем метрики при каждом клике
+    updateMetricsDisplay();
 });
 
 // ======================
