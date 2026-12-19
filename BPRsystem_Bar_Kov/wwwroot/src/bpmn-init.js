@@ -1233,6 +1233,10 @@ bpmnModeler.on('selection.changed', (event) => {
         // Новая схема — только если открыта сохранённая схема
         if (newSchemeBtn) newSchemeBtn.hidden = !currentDiagramId;
 
+
+        // Создать новую версию — только если открыта сохранённая схема
+        if (saveVersionBtn) saveVersionBtn.hidden = !currentDiagramId;
+
         // Скрываем блок новой схемы только если он не открыт вручную
         if (selected && !newSchemeBoxPinned) hideNewSchemeBox();
 
