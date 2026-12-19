@@ -40,7 +40,7 @@ namespace BPRsystem_Bar_Kov.Controllers
                 BpmnXml = request.Xml,
                 CreatedAt = DateTime.UtcNow,
                 Version = newVersion,
-                ParentId = request.ParentId // Ссылка на родителя
+                ParentId = request.ParentId,// Ссылка на родителя
             };
 
             _context.ProcessModels.Add(process);
@@ -70,16 +70,59 @@ namespace BPRsystem_Bar_Kov.Controllers
             return Ok(new { Message = "Схема успешно обновлена!", Id = process.Id });
         }
 
-        // Получение списка всех схем (без XML)
+        // ИЗМЕНИЛА для получения списка схем ТОЛЬКО ПОСЛЕДНЯЯ ВЕРСИЯ
         [HttpGet("list")]
         public async Task<IActionResult> GetDiagramList()
         {
-            var list = await _context.ProcessModels
-                .Select(p => new { p.Id, p.Name, p.CreatedAt, p.Version, p.ParentId })
-                .OrderByDescending(p => p.CreatedAt) // Сначала новые
+            // Минимум данных для построения дерева
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId, p.Version, p.CreatedAt })
                 .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            //по ParentId до корня ветки
+            long FindRoot(long id)
+            {
+                var cur = id;
+                var guard = 0;
+                while (guard++ < 10_000)
+                {
+                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return cur;
+                    cur = p.Value;
+                }
+                return cur;
+            }
+
+            // Группировка по корню
+            var latestIds = all
+                .GroupBy(x => FindRoot(x.Id))
+                .Select(g => g
+                    .OrderByDescending(x => x.Version)
+                    .ThenByDescending(x => x.CreatedAt)
+                    .First()
+                    .Id)
+                .ToList();
+
+            if (latestIds.Count == 0)
+                return Ok(Array.Empty<object>());
+
+            var list = await _context.ProcessModels
+                .Where(p => latestIds.Contains(p.Id))
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.CreatedAt,
+                    p.Version,
+                    p.ParentId,
+                })
+                .ToListAsync();
+
             return Ok(list);
         }
+
 
         // Получение конкретной схемы по ID (с XML)
         [HttpGet("{id}")]
@@ -100,15 +143,72 @@ namespace BPRsystem_Bar_Kov.Controllers
             await _context.SaveChangesAsync();
             return Ok("Схема успешно удалена");
         }
-    }
 
-    // Data Transfer Object class для данных с фронтенда
-    public class SaveDiagramRequest
-    {
-        public string Xml { get; set; }
-        public string? Name { get; set; }
+        // ПОЛУЧЕНИЕ ВЕРСИЙ (Использую для выпадающего списка версий в верхнем меню)
+        [HttpGet("{id}/versions")]
+        public async Task<IActionResult> GetVersions(long id)
+        {
+            var current = await _context.ProcessModels.FindAsync(id);
+            if (current == null) return NotFound("Схема не найдена");
 
-        // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
-        public long? ParentId { get; set; }
+            // Получения корня ветки (по ParentId до null)
+            var rootId = current.Id;
+            var parentId = current.ParentId;
+            while (parentId != null)
+            {
+                var parent = await _context.ProcessModels.FindAsync(parentId);
+                if (parent == null) break;
+                rootId = parent.Id;
+                parentId = parent.ParentId;
+            }
+
+            // Все id ветки (корень + все потомки корня)
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId })
+                .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            bool BelongsToRoot(long candidateId)
+            {
+                var cur = candidateId;
+                var guard = 0;
+                while (guard++ < 10_000)
+                {
+                    if (cur == rootId) return true;
+                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return false;
+                    cur = p.Value;
+                }
+                return false;
+            }
+
+            var branchIds = all.Where(x => BelongsToRoot(x.Id)).Select(x => x.Id).ToList();
+
+            // Возврещение всех версий конкретной ветки
+            var versions = await _context.ProcessModels
+                .Where(p => branchIds.Contains(p.Id))
+                .OrderBy(p => p.Version)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Version,
+                    p.CreatedAt,
+                })
+                .ToListAsync();
+
+            return Ok(versions);
+        }
+
+        // Data Transfer Object class для данных с фронтенда
+        public class SaveDiagramRequest
+        {
+            public string Xml { get; set; }
+            public string? Name { get; set; }
+
+            // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
+            public long? ParentId { get; set; }
+        }
+
+
     }
 }
