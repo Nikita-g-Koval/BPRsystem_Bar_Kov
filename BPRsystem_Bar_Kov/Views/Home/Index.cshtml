@@ -7,7 +7,6 @@
     <button id="new-scheme-btn" class="toolbar-btn" type="button" title="Создать новую схему" hidden>
         Новая схема
     </button>
-
     <!-- Сохранить -->
     <div class="editor-dropdown">
         <button id="save-menu-btn" class="toolbar-btn" type="button">
@@ -20,11 +19,12 @@
             <button id="create-new-btn" class="dropdown-item" type="button">
                 Сохранить как новую схему
             </button>
-            <button id="save-version-btn" class="dropdown-item" type="button">
-                Сохранить как новую версию
-            </button>
         </div>
     </div>
+    <!-- Создать новую версию-->
+    <button id="save-version-btn" class="toolbar-btn" type="button" title="Создать новую версию">
+        Создать новую версию
+    </button>
     <!-- Галочка валидации (рядом с меню сохранения) -->
     <label class="toolbar-checkbox" title="Проверять схему перед сохранением">
         <input type="checkbox" id="validation-toggle" checked>
@@ -43,7 +43,17 @@
             <div id="open-menu-list" class="dropdown-list">  <p class="dropdown-empty">Загрузка списка</p></div>
         </div>
     </div>
-
+    <!-- Версии -->
+    <div class="editor-dropdown">
+        <button id="versions-menu-btn" class="toolbar-btn" type="button" hidden>
+            Версии <span class="toolbar-caret">▾</span>
+        </button>
+        <div id="versions-menu" class="editor-dropdown-menu editor-dropdown-menu-wide" hidden>
+            <div id="versions-list" class="dropdown-list">
+                <p class="dropdown-empty">Выберите схему</p>
+            </div>
+        </div>
+    </div>
     <!-- Удалить -->
     <button id="delete-btn" class="toolbar-btn" type="button" title="Удалить схему" hidden> Удалить</button>
 
@@ -60,6 +70,15 @@
     <select id="diagram-select" style="display:none;">
         <option value="">-- Загрузить сохраненную схему --</option>
     </select>
+
+    <!-- Индикатор автосохранения -->
+    <div id="autosave-indicator" class="autosave-cloud" hidden title="Автосохранение">
+        <!--для иконки облачко-->
+        <svg class="autosave-cloud-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M6.5 18h11a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.2 8.5 4.5 4.5 0 0 0 6.5 18z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+    </div>
+
 </div>
 
 <!-- Модальное окно: несохранённые изменения -->
@@ -689,4 +708,132 @@
         gap: 8px;
         justify-content: flex-end;
     }
+
+    /* ---------- Индикатор автосохранения (облачко) ---------- */
+
+    .autosave-cloud {
+        position: relative;
+        margin-left: auto; /* будет на правом краю */
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden; 
+        color: #6b7280; 
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        box-sizing: border-box;
+        transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        flex-shrink: 0;
+    }
+
+        .autosave-cloud[hidden] {
+            display: none;
+        }
+
+    .autosave-cloud-svg {
+        position: relative;
+        z-index: 2; /* иконка поверх заливки */
+        display: block;
+    }
+    /* Состояние: успех */
+    .autosave-cloud.is-success {
+        background: #D5F5E3;
+        border-color: #239B56;
+        color: #239B56;
+    }
+
+    /* Состояние: ошибка */
+    .autosave-cloud.is-error {
+        background: #FADBD8;
+        border-color: #C0392B;
+        color: #C0392B;
+    }
+
+    /* ---------- Меню версий ---------- */
+
+    .version-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 10px;
+        border-radius: 7px;
+    }
+
+        .version-item:hover {
+            background: #f8fafc;
+        }
+
+        .version-item.is-current {
+            background: #eef3ff;
+            box-shadow: inset 2px 0 0 #2874A6;
+        }
+
+    .version-item-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .version-item-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: #374151;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .version-item-star {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 16px;
+        line-height: 1;
+        padding: 2px 4px;
+        border-radius: 4px;
+        color: #d1d5db;
+    }
+
+        .version-item-star:hover {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .version-item-star.is-important {
+            color: #d97706;
+        }
+
+    .version-item-meta {
+        font-size: 11px;
+        color: #818798;
+    }
+
+    .version-item-actions {
+        display: flex;
+        gap: 4px;
+        margin-top: 2px;
+    }
+
+        .version-item-actions .dropdown-item {
+            padding: 4px 8px;
+            font-size: 12px;
+            width: auto;
+        }
+
+    /* Отмена / повтор в боковой панели */
+    .custom-tool-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: transparent;
+    }
+
+        .custom-tool-btn:disabled:hover {
+            background: transparent;
+        }
+
 </style>

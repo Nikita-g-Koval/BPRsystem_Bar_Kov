@@ -7,7 +7,8 @@ export default function CustomPaletteProvider(
     handTool,
     lassoTool,
     spaceTool,
-    globalConnect
+    globalConnect,
+    commandStack
 ) {
     this.create = create;
     this.elementFactory = elementFactory;
@@ -17,6 +18,7 @@ export default function CustomPaletteProvider(
     this.lassoTool = lassoTool;
     this.spaceTool = spaceTool;
     this.globalConnect = globalConnect;
+    this.commandStack = commandStack;
 
     palette.registerProvider(this);
 
@@ -41,7 +43,8 @@ CustomPaletteProvider.$inject = [
     'handTool',
     'lassoTool',
     'spaceTool',
-    'globalConnect'
+    'globalConnect',
+    'commandStack'
 ];
 
 CustomPaletteProvider.prototype.getPaletteEntries = function () {
@@ -97,6 +100,7 @@ function buildCustomPalette(provider, canvasContainer) {
         btn.addEventListener('click', (e) => t.action(e));
         toolsCol.appendChild(btn);
     });
+
 
     const groups = [
         {
