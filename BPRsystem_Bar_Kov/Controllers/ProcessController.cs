@@ -41,9 +41,6 @@ namespace BPRsystem_Bar_Kov.Controllers
                 CreatedAt = DateTime.UtcNow,
                 Version = newVersion,
                 ParentId = request.ParentId,// Ссылка на родителя
-                IsAutoSave = request.IsAutoSave, //тип сохранения
-                Label = null,// имя, которое ввел пользователь 
-                IsImportant = false // важно ли это сохранение
             };
 
             _context.ProcessModels.Add(process);
@@ -120,9 +117,6 @@ namespace BPRsystem_Bar_Kov.Controllers
                     p.CreatedAt,
                     p.Version,
                     p.ParentId,
-                    p.IsAutoSave,
-                    p.Label,
-                    p.IsImportant
                 })
                 .ToListAsync();
 
@@ -199,45 +193,22 @@ namespace BPRsystem_Bar_Kov.Controllers
                     p.Id,
                     p.Version,
                     p.CreatedAt,
-                    p.IsAutoSave,
-                    p.Label,
-                    p.IsImportant
                 })
                 .ToListAsync();
 
             return Ok(versions);
         }
 
-        // ВОЗМОЖНОСТЬ ИЗМЕНЕИЯ ВАЖНОСТИ И НАЗВАНИЯ ВЕРСИИ (без изменения самой схемы)
-        [HttpPatch("{id}/version")]
-        public async Task<IActionResult> UpdateVersion(long id, [FromBody] UpdateVersionRequest request)
+        // Data Transfer Object class для данных с фронтенда
+        public class SaveDiagramRequest
         {
-            var process = await _context.ProcessModels.FindAsync(id);
-            if (process == null) return NotFound("Версия не найдена");
+            public string Xml { get; set; }
+            public string? Name { get; set; }
 
-            process.Label = string.IsNullOrWhiteSpace(request.Label) ? null : request.Label.Trim();
-            process.IsImportant = request.IsImportant;
-
-            await _context.SaveChangesAsync();
-            return Ok(new { process.Id, process.Label, process.IsImportant });
-        }
-    }
-
-    // Data Transfer Object class для данных с фронтенда
-    public class SaveDiagramRequest
-    {
-        public string Xml { get; set; }
-        public string? Name { get; set; }
-
-        // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
-        public long? ParentId { get; set; }
-        public bool IsAutoSave { get; set; } = false; // Добавлена для типа сохранения (ручное или автоматическое)
-    }
-    // Запрос на изменение названии и схемы
-    public class UpdateVersionRequest
-    {
-        public string? Label { get; set; }
-        public bool IsImportant { get; set; }
+            // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
+            public long? ParentId { get; set; }
         }
 
+
     }
+}
