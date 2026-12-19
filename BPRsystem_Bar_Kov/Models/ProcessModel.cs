@@ -9,5 +9,8 @@
         public int Version { get; set; } = 1;
         public long? ParentId { get; set; } // Ссылка на ID предыдущей верисии
         public ProcessModel? Parent { get; set; } // Навигациоонное свойство
+        public bool IsAutoSave { get; set; } = false; //Является ли версия автосохранением?
+        public string? Label { get; set; } //Пользователь сам дает новое название версии
+        public bool IsImportant { get; set; } = false; //Степень важности версии
     }
 }

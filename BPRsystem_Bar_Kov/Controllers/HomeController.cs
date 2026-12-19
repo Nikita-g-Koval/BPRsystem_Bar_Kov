@@ -21,6 +21,15 @@ namespace BPRsystem_Bar_Kov.Controllers
             return View();
         }
 
+        public IActionResult Processes()
+        {
+            return View();
+        }
+        public IActionResult Reengineering()
+        {
+            return View();
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

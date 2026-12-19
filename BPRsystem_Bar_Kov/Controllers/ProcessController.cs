@@ -40,7 +40,10 @@ namespace BPRsystem_Bar_Kov.Controllers
                 BpmnXml = request.Xml,
                 CreatedAt = DateTime.UtcNow,
                 Version = newVersion,
-                ParentId = request.ParentId // Ссылка на родителя
+                ParentId = request.ParentId,// Ссылка на родителя
+                IsAutoSave = request.IsAutoSave, //тип сохранения
+                Label = null,// имя, которое ввел пользователь 
+                IsImportant = false // важно ли это сохранение
             };
 
             _context.ProcessModels.Add(process);
@@ -70,15 +73,50 @@ namespace BPRsystem_Bar_Kov.Controllers
             return Ok(new { Message = "Схема успешно обновлена!", Id = process.Id });
         }
 
-        // Получение списка всех схем (без XML)
+        // ИЗМЕНИЛА для получения списка схем ТОЛЬКО ПОСЛЕДНЯЯ ВЕРСИЯ
         [HttpGet("list")]
         public async Task<IActionResult> GetDiagramList()
         {
-            var list = await _context.ProcessModels
-                .Select(p => new { p.Id, p.Name, p.CreatedAt, p.Version, p.ParentId })
-                .OrderByDescending(p => p.CreatedAt) // Сначала новые
-                .ToListAsync();
-            return Ok(list);
+            {
+                // Поиск последних версий по id и ParentId
+                var all = await _context.ProcessModels
+                    .Select(p => new { p.Id, p.ParentId })
+                    .ToListAsync();
+
+                //Множество id, на которые кто-то ссылается как на родителя
+                var parents = all
+                    .Where(x => x.ParentId != null)
+                    .Select(x => x.ParentId!.Value)
+                    .ToHashSet();
+
+                // Последние версии = те, на кого никто не ссылается
+                var leafIds = all
+                    .Where(x => !parents.Contains(x.Id))
+                    .Select(x => x.Id)
+                    .ToList();
+
+                if (leafIds.Count == 0)
+                    return Ok(Array.Empty<object>());
+
+                // Получение полных данных только о последних вериях 
+                var list = await _context.ProcessModels
+                    .Where(p => leafIds.Contains(p.Id))
+                    .OrderByDescending(p => p.CreatedAt)
+                    .Select(p => new
+                    {
+                        p.Id,
+                        p.Name,
+                        p.CreatedAt,
+                        p.Version,
+                        p.ParentId,
+                        p.IsAutoSave,
+                        p.Label,
+                        p.IsImportant
+                    })
+                    .ToListAsync();
+
+                return Ok(list);
+            }
         }
 
         // Получение конкретной схемы по ID (с XML)
@@ -100,6 +138,78 @@ namespace BPRsystem_Bar_Kov.Controllers
             await _context.SaveChangesAsync();
             return Ok("Схема успешно удалена");
         }
+
+        // ПОЛУЧЕНИЕ ВЕРСИЙ (Использую для выпадающего списка версий в верхнем меню)
+        [HttpGet("{id}/versions")]
+        public async Task<IActionResult> GetVersions(long id)
+        {
+            var current = await _context.ProcessModels.FindAsync(id);
+            if (current == null) return NotFound("Схема не найдена");
+
+            // Получения корня ветки (по ParentId до null)
+            var rootId = current.Id;
+            var parentId = current.ParentId;
+            while (parentId != null)
+            {
+                var parent = await _context.ProcessModels.FindAsync(parentId);
+                if (parent == null) break;
+                rootId = parent.Id;
+                parentId = parent.ParentId;
+            }
+
+            // Все id ветки (корень + все потомки корня)
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId })
+                .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            bool BelongsToRoot(long candidateId)
+            {
+                var cur = candidateId;
+                var guard = 0;
+                while (guard++ < 10_000)
+                {
+                    if (cur == rootId) return true;
+                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return false;
+                    cur = p.Value;
+                }
+                return false;
+            }
+
+            var branchIds = all.Where(x => BelongsToRoot(x.Id)).Select(x => x.Id).ToList();
+
+            // Возврещение всех версий конкретной ветки
+            var versions = await _context.ProcessModels
+                .Where(p => branchIds.Contains(p.Id))
+                .OrderBy(p => p.Version)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Version,
+                    p.CreatedAt,
+                    p.IsAutoSave,
+                    p.Label,
+                    p.IsImportant
+                })
+                .ToListAsync();
+
+            return Ok(versions);
+        }
+
+        // ВОЗМОЖНОСТЬ ИЗМЕНЕИЯ ВАЖНОСТИ И НАЗВАНИЯ ВЕРСИИ (без изменения самой схемы)
+        [HttpPatch("{id}/version")]
+        public async Task<IActionResult> UpdateVersion(long id, [FromBody] UpdateVersionRequest request)
+        {
+            var process = await _context.ProcessModels.FindAsync(id);
+            if (process == null) return NotFound("Версия не найдена");
+
+            process.Label = string.IsNullOrWhiteSpace(request.Label) ? null : request.Label.Trim();
+            process.IsImportant = request.IsImportant;
+
+            await _context.SaveChangesAsync();
+            return Ok(new { process.Id, process.Label, process.IsImportant });
+        }
     }
 
     // Data Transfer Object class для данных с фронтенда
@@ -110,5 +220,13 @@ namespace BPRsystem_Bar_Kov.Controllers
 
         // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
         public long? ParentId { get; set; }
+        public bool IsAutoSave { get; set; } = false; // Добавлена для типа сохранения (ручное или автоматическое)
     }
-}
+    // Запрос на изменение названии и схемы
+    public class UpdateVersionRequest
+    {
+        public string? Label { get; set; }
+        public bool IsImportant { get; set; }
+        }
+
+    }
