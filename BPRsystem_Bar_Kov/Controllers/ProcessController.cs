@@ -77,47 +77,58 @@ namespace BPRsystem_Bar_Kov.Controllers
         [HttpGet("list")]
         public async Task<IActionResult> GetDiagramList()
         {
+            // Минимум данных для построения дерева
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId, p.Version, p.CreatedAt })
+                .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            //по ParentId до корня ветки
+            long FindRoot(long id)
             {
-                // Поиск последних версий по id и ParentId
-                var all = await _context.ProcessModels
-                    .Select(p => new { p.Id, p.ParentId })
-                    .ToListAsync();
-
-                //Множество id, на которые кто-то ссылается как на родителя
-                var parents = all
-                    .Where(x => x.ParentId != null)
-                    .Select(x => x.ParentId!.Value)
-                    .ToHashSet();
-
-                // Последние версии = те, на кого никто не ссылается
-                var leafIds = all
-                    .Where(x => !parents.Contains(x.Id))
-                    .Select(x => x.Id)
-                    .ToList();
-
-                if (leafIds.Count == 0)
-                    return Ok(Array.Empty<object>());
-
-                // Получение полных данных только о последних вериях 
-                var list = await _context.ProcessModels
-                    .Where(p => leafIds.Contains(p.Id))
-                    .OrderByDescending(p => p.CreatedAt)
-                    .Select(p => new
-                    {
-                        p.Id,
-                        p.Name,
-                        p.CreatedAt,
-                        p.Version,
-                        p.ParentId,
-                        p.IsAutoSave,
-                        p.Label,
-                        p.IsImportant
-                    })
-                    .ToListAsync();
-
-                return Ok(list);
+                var cur = id;
+                var guard = 0;
+                while (guard++ < 10_000)
+                {
+                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return cur;
+                    cur = p.Value;
+                }
+                return cur;
             }
+
+            // Группировка по корню
+            var latestIds = all
+                .GroupBy(x => FindRoot(x.Id))
+                .Select(g => g
+                    .OrderByDescending(x => x.Version)
+                    .ThenByDescending(x => x.CreatedAt)
+                    .First()
+                    .Id)
+                .ToList();
+
+            if (latestIds.Count == 0)
+                return Ok(Array.Empty<object>());
+
+            var list = await _context.ProcessModels
+                .Where(p => latestIds.Contains(p.Id))
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Name,
+                    p.CreatedAt,
+                    p.Version,
+                    p.ParentId,
+                    p.IsAutoSave,
+                    p.Label,
+                    p.IsImportant
+                })
+                .ToListAsync();
+
+            return Ok(list);
         }
+
 
         // Получение конкретной схемы по ID (с XML)
         [HttpGet("{id}")]

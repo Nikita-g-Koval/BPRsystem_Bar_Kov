@@ -44,13 +44,16 @@ const versionsMenuBtn = document.getElementById('versions-menu-btn');
 const versionsMenu = document.getElementById('versions-menu');
 const versionsList = document.getElementById('versions-list');
 
-// АВТОСОХРАНЕНИЕ: счётчик значимых изменений
-const CHANGES_PER_VERSION = 10;      // сколько значимых изменений до автосохранения (я выбрала 10, ничем не руководствуясь, если что, можем поменять )
-const AUTO_SAVE_DEBOUNCE_MS = 2000;  // пауза после достижения порога
-let changesSinceLastVersion = 0;
-let currentDiagramId = null;         // id текущей версии (синхронизируется с diagramSelect)
-let isAutoSaving = false;            // защита от рекурсии
+// АВТОСОХРАНЕНИЕ
+const AUTO_SAVE_DEBOUNCE_MS = 1500;   // пауза после последнего изменения
+let pendingAutoSave = false;          // были ли изменения с последнего PUT
 let autoSaveTimer = null;
+let isAutoSaving = false;
+let currentDiagramId = null;
+let isLoadingDiagram = false;         
+let isSystemUpdate = false;           // перекраска/подсветка — не считаем за пользовательское изменение
+
+
 
 // Команды, которые считаем значимыми изменениями схемы. (Помог дипсик, но лучше самим еще обсудить)
 const SEMANTIC_COMMANDS = new Set([
@@ -82,35 +85,20 @@ const autoSaveIndicatorEl = document.getElementById('autosave-indicator');
 
 /**
  * Состояния:
- *   'idle'    — нейтральное (серое), когда диаграмма открыта, но сохранение не идёт
- *   'saving'  — идёт сохранение (синяя заливка снизу вверх)
+ *   'idle'    — нейтральное (серое), когда диаграмма открыта
  *   'success' — последнее сохранение успешно (зелёное)
  *   'error'   — ошибка сохранения (красное)
  */
 function setAutoSaveIndicator(state, detail = '') {
     const el = autoSaveIndicatorEl || document.getElementById('autosave-indicator');
     if (!el) return;
-
-    if (!currentDiagramId) {
-        el.hidden = true;
-        return;
-    }
+    if (!currentDiagramId) { el.hidden = true; return; }
 
     el.hidden = false;
-    el.classList.remove('is-success', 'is-error', 'is-saving');
-
-    if (state === 'saving') {
-        el.classList.add('is-saving');
-        el.title = detail || 'Сохранение…';
-    } else if (state === 'success') {
-        el.classList.add('is-success');
-        el.title = detail || 'Сохранено';
-    } else if (state === 'error') {
-        el.classList.add('is-error');
-        el.title = detail || 'Ошибка сохранения';
-    } else {
-        el.title = detail || `Автосохранение: ${changesSinceLastVersion}/${CHANGES_PER_VERSION}`;
-    }
+    el.classList.remove('is-success', 'is-error');
+    if (state === 'success') { el.classList.add('is-success'); el.title = detail || 'Сохранено'; }
+    else if (state === 'error') { el.classList.add('is-error'); el.title = detail || 'Ошибка сохранения'; }
+    else { el.title = detail || 'Автосохранение'; }
 }
 
 // Совместимость со старыми вызовами
@@ -123,10 +111,17 @@ function showAutoSaveError(detail = '') {
 }
 
 function runFullRecolor() {
-    applyAllColors();
-    applyAllNonInterruptingStyles();
-    highlightInvalidGateways();
+    isSystemUpdate = true;
+    try {
+        applyAllColors();
+        applyAllNonInterruptingStyles();
+        highlightInvalidGateways();
+    } finally {
+        setTimeout(() => { isSystemUpdate = false; }, 0);
+    }
 }
+
+
 
 function scheduleFullRecolor() {
     setTimeout(runFullRecolor, 0);
@@ -178,11 +173,17 @@ function applyElementColor(element) {
     const colors = getElementColor(element);
     if (!colors) return;
 
-    try {
-        modeling.setColor(element, colors);
-    } catch (e) {
-        console.error('setColor failed for', element.id, element.type, e);
-    }
+    const gfx = elementRegistry.getGraphics(element);
+    if (!gfx) return;
+
+    // Красим напрямую SVG-элементы, не трогая commandStack
+    const visual = gfx.querySelector('.djs-visual') || gfx;
+    const shapes = visual.querySelectorAll('rect, circle, ellipse, polygon, path');
+
+    shapes.forEach(shape => {
+        if (colors.fill) shape.style.fill = colors.fill;
+        if (colors.stroke) shape.style.stroke = colors.stroke;
+    });
 }
 
 function applyAllColors() {
@@ -214,47 +215,20 @@ bpmnModeler.on('shape.added', event => {
 bpmnModeler.on('connection.added', () => scheduleFullRecolor());
 bpmnModeler.on('import.done', () => scheduleFullRecolor());
 
-//АВТОСОХРАНЕНИЕ (СЧЁТЧИК И ТРИГГЕР)
+//АВТОСОХРАНЕНИЕ
 bpmnModeler.on('commandStack.changed', () => {
-    if (isAutoSaving) return;  // изменения системы, придуманные нами, не считаем их пользовательскими изменениями
-    if (!currentDiagramId) return; // нечего автосохранять — схема ещё не сохранена
-    if (isLoadingDiagram) return; 
+    if (isSystemUpdate || isAutoSaving || isLoadingDiagram) return;
+    if (!currentDiagramId) return;
 
-    const commandStack = bpmnModeler.get('commandStack');
-    const stack = commandStack._stack || [];
-    const last = stack[stack.length - 1];
-    const command = last && last.command;
+    pendingAutoSave = true;
+    setAutoSaveIndicator('idle', 'Есть несохранённые изменения');
 
-    if (!command || !SEMANTIC_COMMANDS.has(command)) return;
-
-    changesSinceLastVersion++;
-
-    // Если это первое изменение после успешного сохранения — зелёный цвет возвращается в нейтральный
-    if (changesSinceLastVersion === 1) {
-        setAutoSaveIndicator('idle');
-    } else {
-        // обновится только title, не меняя цвет
-        const el = autoSaveIndicatorEl;
-        if (el && !el.classList.contains('is-saving')
-            && !el.classList.contains('is-success')
-            && !el.classList.contains('is-error')) {
-            el.title = `Автосохранение: ${changesSinceLastVersion}/${CHANGES_PER_VERSION}`;
-        }
-    }
-
-    if (changesSinceLastVersion >= CHANGES_PER_VERSION) {
-        scheduleAutoSave();
-    }
+    // дебаунс: PUT уйдёт через AUTO_SAVE_DEBOUNCE_MS после последнего действия
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => { autoSaveTimer = null; runAutoSave(); }, AUTO_SAVE_DEBOUNCE_MS);
 });
 
-bpmnModeler.on('shape.added', event => {
-    const el = event.element;
-    if (!el || !el.businessObject) return;
-    scheduleFullRecolor();
-});
 
-bpmnModeler.on('connection.added', () => scheduleFullRecolor());
-bpmnModeler.on('import.done', () => scheduleFullRecolor());
 
 // ======================
 // Overlay-стрелки для входных/выходных данных
@@ -985,7 +959,9 @@ async function loadDiagram(xml, id = null) {
         setTimeout(() => scheduleFullRecolor(), 50);
         console.log("Схема успешно загружена!");
         currentDiagramId = id;
-        changesSinceLastVersion = 0;
+        pendingAutoSave = false;
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
         setAutoSaveIndicator('idle');
     } catch (err) {
         console.error("Ошибка при импорте схемы:", err);
@@ -995,7 +971,6 @@ async function loadDiagram(xml, id = null) {
         // Сбросить флаг после раскраски (она асинхронная)
         setTimeout(() => {
             isLoadingDiagram = false;
-            changesSinceLastVersion = 0;
             setAutoSaveIndicator('idle');
         }, 500);
     }
@@ -1029,7 +1004,6 @@ if (deleteBtn) {
             if (diagramSelect) diagramSelect.value = '';
             //Сборс счётчика
             currentDiagramId = null;
-            changesSinceLastVersion = 0;
             setAutoSaveIndicator('idle');
             if (typeof window.updateToolbarState === 'function') {
                 window.updateToolbarState();
@@ -1086,14 +1060,21 @@ function highlightInvalidGateways() {
     try {
         const results = validateAllGateways(elementRegistry);
 
+        // Сброс цветов шлюзов (прямая покраска)
         elementRegistry.filter(el =>
             el.businessObject && el.businessObject.$instanceOf('bpmn:Gateway')
         ).forEach(el => applyElementColor(el));
 
+        // Подсветка ошибочных
         results.forEach(({ element, errors }) => {
-            modeling.setColor(element, GATEWAY_ERROR_COLOR);
             const gfx = elementRegistry.getGraphics(element);
-            if (gfx) gfx.setAttribute('title', errors.join('\n'));
+            if (!gfx) return;
+            const visual = gfx.querySelector('.djs-visual') || gfx;
+            visual.querySelectorAll('rect, circle, ellipse, polygon, path').forEach(shape => {
+                shape.style.fill = GATEWAY_ERROR_COLOR.fill;
+                shape.style.stroke = GATEWAY_ERROR_COLOR.stroke;
+            });
+            gfx.setAttribute('title', errors.join('\n'));
         });
     } catch (err) {
         console.error("Ошибка при валидации шлюзов:", err);
@@ -1255,7 +1236,7 @@ bpmnModeler.on('selection.changed', (event) => {
         // Скрываем блок новой схемы только если он не открыт вручную
         if (selected && !newSchemeBoxPinned) hideNewSchemeBox();
 
-        // Кнопка версии, когда есть текущая диаграмма, даже если select временно сброшен
+        // Кнопка версии, когда есть текущая диаграмма
         if (versionsMenuBtn) versionsMenuBtn.hidden = !currentDiagramId;
     }
 
@@ -1353,7 +1334,6 @@ if (saveVersionBtn) {
                 await loadDiagramList();
                 currentDiagramId = result.id;
                 if (diagramSelect) diagramSelect.value = result.id;
-                changesSinceLastVersion = 0;
                 setAutoSaveIndicator('idle');
                 if (typeof window.updateToolbarState === 'function') {
                     window.updateToolbarState();
@@ -1377,11 +1357,9 @@ if (saveVersionBtn) {
                 if (diagramSelect) diagramSelect.value = '';
                 if (newSchemeInput) newSchemeInput.value = '';
                 currentDiagramId = null;
-                changesSinceLastVersion = 0;
                 setAutoSaveIndicator('idle');
                 await captureXmlSnapshot();
                 //Cброс счётчика после ручного сохранения
-                changesSinceLastVersion = 0;
                 setAutoSaveIndicator('idle');
                 updateToolbarState();
             });
@@ -1576,7 +1554,6 @@ if (saveVersionBtn) {
                 if (diagramSelect) diagramSelect.value = result.id;
                 //Сброс счётчика  для автосохранения
                 currentDiagramId = result.id;
-                changesSinceLastVersion = 0;
                 setAutoSaveIndicator('idle');
 
                 await captureXmlSnapshot();
@@ -1620,68 +1597,29 @@ if (saveVersionBtn) {
     updateToolbarState();
 })();
 
-//ФУНКЦИЯ АВТОСОХРАНЕНИЯ  (каждое автосохранение создает новую версию от текущей, не зависит от валидации)
-function scheduleAutoSave() {
-    if (autoSaveTimer) return;
-    autoSaveTimer = setTimeout(async () => {
-        autoSaveTimer = null;
-        await createAutoVersion();
-    }, AUTO_SAVE_DEBOUNCE_MS);
-}
-
-async function createAutoVersion() {
-    if (!currentDiagramId || isAutoSaving) return;
+async function runAutoSave() {
+    if (!currentDiagramId || isAutoSaving || !pendingAutoSave) return;
 
     isAutoSaving = true;
-    setAutoSaveIndicator('saving');   // синее облачко, заливка снизу вверх
 
     try {
         const { xml } = await bpmnModeler.saveXML({ format: true });
         const name = diagramNameInput?.value.trim() || 'Без названия';
 
-        const response = await fetch('/api/process/save', {
-            method: 'POST',
+        const response = await fetch(`/api/process/${currentDiagramId}`, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name,
-                xml,
-                parentId: currentDiagramId,
-                isAutoSave: true
-            })
+            body: JSON.stringify({ name, xml })
         });
 
-        if (!response.ok) {
-            throw new Error(await response.text());
-        }
+        if (!response.ok) throw new Error(await response.text());
 
-        const result = await response.json();
-
-        // Обновление списка( пересоздаёт <option> и сбрасывает select.value)
-        await loadDiagramList();
-
-        // Переключение на новую версию
-        currentDiagramId = result.id;
-        if (diagramSelect) diagramSelect.value = result.id;
-
-        // Счётчик успех
-        changesSinceLastVersion = 0;
-        setAutoSaveIndicator('success');   // зелёное облачко
-
-        // Обнавление списка версий
-        if (typeof refreshVersionsDropdown === 'function') {
-            await refreshVersionsDropdown();
-        }
+        pendingAutoSave = false;
+        setAutoSaveIndicator('success');
         await captureXmlSnapshot();
-
-        // Состояние тулбара (кнопки "Версии", "Удалить" и т.п.)
-        if (typeof window.updateToolbarState === 'function') {
-            window.updateToolbarState();
-        }
-
-        console.log('Автосохранение создало версию', result.version, 'id=', result.id);
     } catch (err) {
         console.error('Автосохранение не удалось:', err);
-        setAutoSaveIndicator('error', String(err.message || err));   // красное облачко
+        setAutoSaveIndicator('error', String(err.message || err));
     } finally {
         isAutoSaving = false;
     }
@@ -1757,18 +1695,6 @@ async function refreshVersionsDropdown() {
             name.className = 'version-item-name';
             name.textContent = v.label || `Версия ${v.version}`;
             head.appendChild(name);
-
-            const star = document.createElement('button');
-            star.type = 'button';
-            star.className = 'version-item-star' + (v.isImportant ? ' is-important' : '');
-            star.textContent = v.isImportant ? '★' : '☆';
-            star.title = 'Отметить как важную / назвать';
-            star.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                await renameVersion(v);
-            });
-            head.appendChild(star);
-
             item.appendChild(head);
 
             // Мета: номер, авто/ручное, дата
@@ -1801,27 +1727,59 @@ async function refreshVersionsDropdown() {
         versionsList.innerHTML = '<p class="dropdown-empty">Не удалось загрузить версии</p>';
     }
 }
+// ======================
+// Кнопки «Отменить» / «Повторить» в боковой панели
+// ======================
 
-async function renameVersion(v) {
-    const newLabel = prompt('Название версии (пусто — снять метку):', v.label || '');
-    if (newLabel === null) return;   // отмена
+function initUndoRedoButtons() {
+    const toolsStrip =
+        document.querySelector('.custom-sidebar-tools') ||
+        document.querySelector('.custom-bpmn-sidebar');
 
-    const trimmed = newLabel.trim();
-    try {
-        const res = await fetch(`/api/process/${v.id}/version`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                label: trimmed || null,
-                isImportant: !!trimmed
-            })
-        });
+    if (!toolsStrip || document.getElementById('undo-btn')) return;
 
-        if (!res.ok) throw new Error(await res.text());
+    const commandStack = bpmnModeler.get('commandStack');
 
-        await refreshVersionsDropdown();
-    } catch (err) {
-        console.error('Не удалось переименовать версию:', err);
-        alert('Не удалось переименовать версию.');
+    function makeButton(id, label, title, onClick) {
+        const btn = document.createElement('button');
+        btn.id = id;
+        btn.type = 'button';
+        btn.className = 'custom-tool-btn undo-redo-btn';
+        btn.title = title;
+        // Символ рисуем как текст: в bpmn-font иконок undo/redo нет
+        btn.innerHTML = `<span style="font-size:17px;line-height:1;">${label}</span>`;
+        btn.addEventListener('click', onClick);
+        return btn;
     }
+
+
+    const undoBtn = makeButton('undo-btn', '⟲', 'Отменить (Ctrl+Z)', () => {
+        if (commandStack.canUndo()) {
+            commandStack.undo();
+            triggerAutoSave();      
+        }
+    });
+
+    const redoBtn = makeButton('redo-btn', '⟳', 'Повторить (Ctrl+Y)', () => {
+        if (commandStack.canRedo()) {
+            commandStack.redo();
+            triggerAutoSave();
+        }
+    });
+
+    toolsStrip.prepend(redoBtn);
+    toolsStrip.prepend(undoBtn);
+
+    // Активность кнопок: тусклые, когда действие невозможно
+    const syncUndoRedoState = () => {
+        undoBtn.disabled = !commandStack.canUndo();
+        redoBtn.disabled = !commandStack.canRedo();
+    };
+
+    bpmnModeler.on('commandStack.changed', syncUndoRedoState);
+    bpmnModeler.on('import.done', syncUndoRedoState);
+    syncUndoRedoState();
 }
+
+startWhenReady(() => setTimeout(initUndoRedoButtons, 50));
+
