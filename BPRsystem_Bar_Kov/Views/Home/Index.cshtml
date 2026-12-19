@@ -106,6 +106,12 @@
         <div id="bpmn-properties-content" class="bpmn-properties-content">
             <p class="text-muted">Выберите элемент на диаграмме, чтобы изменить его свойства.</p>
         </div>
+        <!-- ПАНЕЛЬ МЕТРИК  -->
+        <div id="diagram-metrics" class="diagram-metrics">
+            <span>Задач: <strong id="metric-tasks">0</strong></span>
+            <span>Длительность: <strong id="metric-duration">0</strong> мин.</span>
+            <span>Стоимость: <strong id="metric-cost">0</strong> руб.</span>
+        </div>
     </aside>
 </div>
 <link rel="stylesheet" href="~/dist/assets/bpmn-init.css" />
@@ -708,6 +714,17 @@
         gap: 8px;
         justify-content: flex-end;
     }
+
+    /*Диаграмма метрик*/
+    .diagram-metrics {
+        display: flex;
+        gap: 20px;
+        font-size: 14px;
+        color: #333;
+        padding: 8px 15px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #ddd;
+        position: relative;
 
     /* ---------- Индикатор автосохранения (облачко) ---------- */
 
