@@ -51,6 +51,59 @@ function scheduleFullRecolor() {
     setTimeout(runFullRecolor, 300);
 }
 
+// Подсчёт общих метрик схемы
+function calculateDiagramMetrics() {
+    const elementRegistry = bpmnModeler.get('elementRegistry');
+    let totalDuration = 0;
+    let totalCost = 0;
+    let taskCount = 0;
+
+    elementRegistry.forEach(element => {
+        // Пропускаем стрелки, корневые элементы и лейблы
+        if (!element.businessObject) return;
+
+        const bo = element.businessObject;
+
+        // Считаем только задачи (Activity)
+        if (bo.$instanceOf('bpmn:Activity')) {
+            taskCount++;
+
+            // parseFloat для перевода строки в число
+            const duration = parseFloat(bo.duration);
+            const cost = parseFloat(bo.cost);
+
+            // !isNaN чтобы узнать, если пользователь передал строку, которую не получилось перевести в число
+            if (!isNaN(duration)) totalDuration += duration;
+            if (!isNaN(cost)) totalCost += cost;
+        }
+    });
+
+    return {
+        totalDuration,
+        totalCost,
+        taskCount,
+        elementCount: elementRegistry.getAll().length
+    };
+}
+
+// Обновление метрик
+function updateMetricsDisplay() {
+    const metrics = calculateDiagramMetrics();
+
+    document.getElementById('metric-tasks').textContent = metrics.taskCount;
+    document.getElementById('metric-duration').textContent = metrics.totalDuration;
+    document.getElementById('metric-cost').textContent = metrics.totalCost;
+}
+
+// Обновление метрик при изменении свойств элементов с debounce
+let metricsTimeout;
+bpmnModeler.on('commandStack.changed', () => {
+    clearTimeout(metricsTimeout);
+    metricsTimeout = setTimeout(() => {
+        updateMetricsDisplay();
+    }, 200);
+});
+
 // ======================
 // Автоматическая раскраска по типу
 // ======================
@@ -687,7 +740,9 @@ function renderProperties(element) {
     }
 }
 
-bpmnModeler.on('selection.changed', event => renderProperties(event.newSelection[0]));
+bpmnModeler.on('selection.changed', event => {
+    renderProperties(event.newSelection[0]);
+});
 
 // ======================
 // Старт
@@ -1071,7 +1126,7 @@ bpmnModeler.on('selection.changed', (event) => {
         if (selected && !newSchemeBoxPinned) hideNewSchemeBox();
     }
 
-    // ======================
+// ======================
 // Сохранение(!!!ОБНОВЛЕНИЕ УЖЕ ИМЕЮЩЕЙСЯ, т.е. ПЕРЕЗАПИСЬ) схемы в бд
 // ======================
 
