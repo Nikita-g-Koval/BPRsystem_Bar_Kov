@@ -53,15 +53,9 @@ let currentDiagramId = null;
 let isLoadingDiagram = false;         
 let isSystemUpdate = false;           // перекраска/подсветка — не считаем за пользовательское изменение
 
-// ======================
-// Индикатор автосохранения (облачко в правом углу тулбара)
-// ======================
-
+//Индикатор автосохранения ОБЛАЧКО
 const autoSaveIndicatorEl = document.getElementById('autosave-indicator');
-
-
-/**
- * Состояния:
+/** Состояния:
  *   'idle'    — нейтральное (серое), когда диаграмма открыта
  *   'success' — последнее сохранение успешно (зелёное)
  *   'error'   — ошибка сохранения (красное)
@@ -78,15 +72,7 @@ function setAutoSaveIndicator(state, detail = '') {
     else { el.title = detail || 'Автосохранение'; }
 }
 
-// Совместимость со старыми вызовами
-function updateAutoSaveIndicator() {
-    setAutoSaveIndicator('idle');
-}
-// Если есть ошибка автосохранения
-function showAutoSaveError(detail = '') {
-    setAutoSaveIndicator('error', detail || 'Ошибка сохранения');
-}
-
+// Раскраска по типам, пунктир для непрерывающих событий и подсветка невалидных шлюзов.
 function runFullRecolor() {
     isSystemUpdate = true;
     try {
@@ -98,8 +84,7 @@ function runFullRecolor() {
     }
 }
 
-
-
+// Планировщик перекраски элементов
 function scheduleFullRecolor() {
     setTimeout(runFullRecolor, 0);
     setTimeout(runFullRecolor, 100);
@@ -150,8 +135,6 @@ function updateMetricsDisplay() {
     document.getElementById('metric-cost').textContent = metrics.totalCost;
 }
 
-
-
 // Обновление метрик при изменении свойств элементов с debounce
 let metricsTimeout;
 bpmnModeler.on('commandStack.changed', () => {
@@ -161,12 +144,7 @@ bpmnModeler.on('commandStack.changed', () => {
     }, 200);
 });
 
-
-
-// ======================
-// Автоматическая раскраска по типу
-// ======================
-
+// АВТОМАТИЧЕСКАЯ РАСКРАСКА ПО ТИПУ ЭЛЕМЕНТА
 const BPMN_COLORS = {
     events: { fill: '#D5F5E3', stroke: '#239B56' },
     activities: { fill: '#D6EAF8', stroke: '#2874A6' },
@@ -248,6 +226,24 @@ bpmnModeler.on('shape.added', event => {
 
 bpmnModeler.on('connection.added', () => scheduleFullRecolor());
 bpmnModeler.on('import.done', () => scheduleFullRecolor());
+
+// Перекраска при перемещении, удалении, ресайзе и undo/redo
+const RECOLOR_COMMANDS = [
+    'shape.move',
+    'elements.move',
+    'shape.delete',
+    'elements.delete',
+    'shape.resize',
+    'shape.replace',
+    'connection.reconnect',
+    'element.updateLabel'
+];
+
+RECOLOR_COMMANDS.forEach(command => {
+    eventBus.on(`commandStack.${command}.executed`, scheduleFullRecolor);
+    eventBus.on(`commandStack.${command}.reverted`, scheduleFullRecolor);
+});
+eventBus.on('directEditing.complete', scheduleFullRecolor);
 
 //АВТОСОХРАНЕНИЕ
 bpmnModeler.on('commandStack.changed', () => {
