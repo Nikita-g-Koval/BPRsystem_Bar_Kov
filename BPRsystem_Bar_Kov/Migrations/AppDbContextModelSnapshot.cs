@@ -83,6 +83,36 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.ToTable("CompanyUsers");
                 });
 
+            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.DiagramMetric", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ProcessModelId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TaskCount")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("TotalCost")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TotalDuration")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcessModelId");
+
+                    b.ToTable("DiagramMetrics");
+                });
+
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessModel", b =>
                 {
                     b.Property<long>("Id")
@@ -202,6 +232,17 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.DiagramMetric", b =>
+                {
+                    b.HasOne("BPRsystem_Bar_Kov.Models.ProcessModel", "ProcessModel")
+                        .WithMany()
+                        .HasForeignKey("ProcessModelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ProcessModel");
                 });
 
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessModel", b =>

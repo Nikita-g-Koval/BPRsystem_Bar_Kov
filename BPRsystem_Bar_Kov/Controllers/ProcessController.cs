@@ -26,7 +26,7 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             int newVersion = 1;
 
-            // Если это новая версия существующей схемы
+            // Если это новая версия существующей схемы (родитель был передан)
             if (request.ParentId is long parentId)
             {
                 var parent = await _context.ProcessModels.FindAsync(parentId);
@@ -43,7 +43,18 @@ namespace BPRsystem_Bar_Kov.Controllers
                 ParentId = request.ParentId,// Ссылка на родителя
             };
 
-            _context.ProcessModels.Add(process);
+            _context.ProcessModels.Add(process); // <-- Метрики только после
+            await _context.SaveChangesAsync(); // <-- сохранения процесса
+
+            // Снимок метрик - ВАЖЕН ПОРЯДОК: МЕТРИКИ ТОЛЬКО ПОСЛЕ СОХРАНЕНИЯ process в БД
+            var metric = new DiagramMetric
+            {
+                ProcessModelId = process.Id,
+                TotalDuration = request.TotalDuration,
+                TotalCost = request.TotalCost,
+                TaskCount = request.TaskCount
+            };
+            _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
 
             return Ok(new { Message = "Схема успешно сохранена!", Id = process.Id, Version = process.Version });
@@ -63,8 +74,19 @@ namespace BPRsystem_Bar_Kov.Controllers
             process.Name = request.Name ?? process.Name;
             process.BpmnXml = request.Xml;
 
-            // Сохраняем изменения в базе
+            // Сохранение изменений в базе
             _context.ProcessModels.Update(process);
+            await _context.SaveChangesAsync();
+
+            // Снимок метрик
+            var metric = new DiagramMetric
+            {
+                ProcessModelId = process.Id,
+                TotalDuration = request.TotalDuration,
+                TotalCost = request.TotalCost,
+                TaskCount = request.TaskCount
+            };
+            _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
 
             return Ok(new { Message = "Схема успешно обновлена!", Id = process.Id });
@@ -199,6 +221,26 @@ namespace BPRsystem_Bar_Kov.Controllers
             return Ok(versions);
         }
 
+        // Получение списка метрик по ID процесса
+        [HttpGet("{id}/metrics")]
+        public async Task<IActionResult> GetMetricsHistory(long id)
+        {
+            var history = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == id)
+                .OrderBy(m => m.RecordedAt)
+                .Select(m => new
+                {
+                    m.Id,
+                    m.TotalDuration,
+                    m.TotalCost,
+                    m.TaskCount,
+                    m.RecordedAt
+                })
+                .ToListAsync();
+
+            return Ok(history);
+        }
+
         // Data Transfer Object class для данных с фронтенда
         public class SaveDiagramRequest
         {
@@ -207,6 +249,11 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
             public long? ParentId { get; set; }
+
+            // Метрики
+            public double TotalDuration { get; set; }
+            public double TotalCost { get; set; }
+            public int TaskCount { get; set; }
         }
 
 

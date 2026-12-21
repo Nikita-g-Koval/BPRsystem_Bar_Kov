@@ -15,6 +15,8 @@ namespace BPRsystem_Bar_Kov.Data
         public DbSet<CompanyUser> CompanyUsers { get; set; }
         public DbSet<ProcessModel> ProcessModels { get; set; }
 
+        public DbSet<DiagramMetric> DiagramMetrics { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -25,6 +27,13 @@ namespace BPRsystem_Bar_Kov.Data
                 .WithMany()                     // У родителя может быть МНОГО детей
                 .HasForeignKey(p => p.ParentId) // Внешний ключ
                 .OnDelete(DeleteBehavior.SetNull); // <--- ПРИ УДАЛЕНИИ РОДИТЕЛЯ СТАВИМ NULL ВО ВНЕШНИЙ КЛЮЧ
+
+            // Настрока связи схема-её метрика
+            modelBuilder.Entity<DiagramMetric>()
+                .HasOne(m => m.ProcessModel)
+                .WithMany()
+                .HasForeignKey(m => m.ProcessModelId)
+                .OnDelete(DeleteBehavior.Cascade); // при удалении схемы удаляем и её метрики
         }
     }
 }
