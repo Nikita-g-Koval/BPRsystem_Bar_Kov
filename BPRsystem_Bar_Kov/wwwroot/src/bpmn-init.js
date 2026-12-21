@@ -153,14 +153,14 @@ const BPMN_COLORS = {
     flows: { stroke: '#566573' },
     pools: { fill: '#F8F9F9', stroke: '#566573' }
 };
-
+// Проверка на пул/дорожку (ПОДЛОЖКА или нет?)
 function isContainerElement(element) {
     return !!(element && element.businessObject && (
         element.businessObject.$instanceOf('bpmn:Participant') ||
         element.businessObject.$instanceOf('bpmn:Lane')
     ));
 }
-
+// РЕШАЕТ какой цвет у элементы, цветовая группа элемента по BPMN-типу (объект из BPMN_COLORS), null — если красить не нужно.
 function getElementColor(element) {
     if (!element || !element.businessObject || element.labelTarget) return null;
     const bo = element.businessObject;
@@ -176,7 +176,7 @@ function getElementColor(element) {
 
     return null;
 }
-
+// КРАСИТ - применяет цвет группы элемента напрямую к его SVG
 function applyElementColor(element) {
     if (!element || element.labelTarget) return;
     if (element.type === 'label') return;
@@ -197,7 +197,7 @@ function applyElementColor(element) {
         if (colors.stroke) shape.style.stroke = colors.stroke;
     });
 }
-
+// СОБЛЮДАЕТ ПОРЯДОК - раскрашивает все элементы схемы: сначала подложки (пулы/дорожки), потом остальные.
 function applyAllColors() {
     const nonContainers = [];
     const containers = [];
@@ -217,16 +217,16 @@ function applyAllColors() {
     containers.forEach(el => applyElementColor(el));
     nonContainers.forEach(el => applyElementColor(el));
 }
+
 // ПЕРЕКРАСКА\ПОДСВЕТКА
 bpmnModeler.on('shape.added', event => {
     const el = event.element;
     if (!el || !el.businessObject) return;
     scheduleFullRecolor();
 });
-
+// Перекраска при добавлении стрелки (вручную или при импорте) и по завершении импорта схемы.
 bpmnModeler.on('connection.added', () => scheduleFullRecolor());
 bpmnModeler.on('import.done', () => scheduleFullRecolor());
-
 // Перекраска при перемещении, удалении, ресайзе и undo/redo
 const RECOLOR_COMMANDS = [
     'shape.move',
@@ -238,7 +238,6 @@ const RECOLOR_COMMANDS = [
     'connection.reconnect',
     'element.updateLabel'
 ];
-
 RECOLOR_COMMANDS.forEach(command => {
     eventBus.on(`commandStack.${command}.executed`, scheduleFullRecolor);
     eventBus.on(`commandStack.${command}.reverted`, scheduleFullRecolor);
@@ -1789,10 +1788,8 @@ async function refreshVersionsDropdown() {
         versionsList.innerHTML = '<p class="dropdown-empty">Не удалось загрузить версии</p>';
     }
 }
-// ======================
-// Кнопки «Отменить» / «Повторить» в боковой панели
-// ======================
 
+// ОТМЕНИТЬ/ПОВТОРИТЬ
 function initUndoRedoButtons() {
     const toolsStrip =
         document.querySelector('.custom-sidebar-tools') ||
@@ -1843,10 +1840,7 @@ function initUndoRedoButtons() {
 
 startWhenReady(() => setTimeout(initUndoRedoButtons, 50));
 
-// ======================
-// Масштаб, сетка, привязка
-// ======================
-
+// МАСШТАБ, СЕТКА
 function initSidebarViewTools() {
     const toolsStrip =
         document.querySelector('.custom-sidebar-tools') ||
@@ -2006,10 +2000,8 @@ function initSidebarViewTools() {
     // Начальное состояние
     syncZoomButtons();
 }
-// ======================
-// Мини-карта (обзор всей диаграммы)
-// ======================
 
+// МИНИ КАРТА
 function initMinimap() {
     const toolsStrip =
         document.querySelector('.custom-sidebar-tools') ||
@@ -2315,8 +2307,8 @@ function renderMinimap(scale = 1) {
     bpmnModeler.on('commandStack.changed', schedule);
     bpmnModeler.on('import.done', schedule);
 }
-// Загрузка / выгрузка файла 
 
+//ЗАГРУЗКА И ВЫГРУЗКА ФАЙЛА
 function initFileImportExport() {
     const toolsStrip =
         document.querySelector('.custom-sidebar-tools') ||
@@ -2379,7 +2371,6 @@ function initFileImportExport() {
     // Кнопка "Скачать файл на устройство"
     const exportWrap = document.createElement('div');
     exportWrap.className = 'custom-tools-export-wrap';
-
     const exportBtn = document.createElement('button');
     exportBtn.id = 'export-file-btn';
     exportBtn.type = 'button';
@@ -2428,7 +2419,6 @@ function initFileImportExport() {
     toolsStrip.prepend(importBtn);
 }
 
-
 // ЭКСПОРТ ДИАГРАММЫ В РАЗНЫХ ФОРМАТАХ (.bpmn / .xml / .json / .png)
 async function exportDiagramAs(format) {
     try {
@@ -2462,7 +2452,6 @@ async function exportDiagramAs(format) {
         alert('Не удалось выгрузить файл.');
     }
 }
-
 // Универсальная функция скачивания
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -2474,8 +2463,7 @@ function downloadBlob(blob, filename) {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~JSON 
+//JSON 
 function exportDiagramToJson() {
     const elements = bpmnModeler.get('elementRegistry').getAll();
     const result = {
@@ -2512,8 +2500,7 @@ function exportDiagramToJson() {
 
     return result;
 }
-
-//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~PNG
+//PNG
 async function exportDiagramToPng(baseName) {
     const { svg } = await bpmnModeler.saveSVG();
     // Чтобы узнать размеры
