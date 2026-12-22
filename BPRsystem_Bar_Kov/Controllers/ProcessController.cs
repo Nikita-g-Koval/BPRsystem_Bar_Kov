@@ -241,6 +241,49 @@ namespace BPRsystem_Bar_Kov.Controllers
             return Ok(history);
         }
 
+        // Метод сравнения метрик двух схем, принимает id схемы "как есть" и id схемы "как будет"
+        [HttpGet("compare")]
+        public async Task<IActionResult> CompareDiagrams(long fromId, long toId)
+        {
+            var from = await _context.ProcessModels.FindAsync(fromId);
+            var to = await _context.ProcessModels.FindAsync(toId);
+
+            if (from == null || to == null)
+                return NotFound("Одна из схем не найдена");
+
+            // Получение последних снимков метрик
+            var fromMetric = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == fromId)
+                .OrderByDescending(m => m.RecordedAt)
+                .FirstOrDefaultAsync();
+
+            var toMetric = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == toId)
+                .OrderByDescending(m => m.RecordedAt)
+                .FirstOrDefaultAsync();
+
+            // Если снимков нет — возвращаются нули
+            double fromDuration = fromMetric?.TotalDuration ?? 0;
+            double toDuration = toMetric?.TotalDuration ?? 0;
+            double fromCost = fromMetric?.TotalCost ?? 0;
+            double toCost = toMetric?.TotalCost ?? 0;
+            int fromTasks = fromMetric?.TaskCount ?? 0;
+            int toTasks = toMetric?.TaskCount ?? 0;
+
+            // Возвращает данные последней метрики для from и to + их дельта
+            return Ok(new
+            {
+                from = new { from.Id, from.Name, from.Version, Duration = fromDuration, Cost = fromCost, Tasks = fromTasks },
+                to = new { to.Id, to.Name, to.Version, Duration = toDuration, Cost = toCost, Tasks = toTasks },
+                delta = new
+                {
+                    DurationPercent = fromDuration > 0 ? Math.Round((toDuration - fromDuration) / fromDuration * 100, 1) : 0,
+                    CostPercent = fromCost > 0 ? Math.Round((toCost - fromCost) / fromCost * 100, 1) : 0,
+                    TasksPercent = fromTasks > 0 ? Math.Round((double)(toTasks - fromTasks) / fromTasks * 100, 1) : 0
+                }
+            });
+        }
+
         // Data Transfer Object class для данных с фронтенда
         public class SaveDiagramRequest
         {

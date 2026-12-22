@@ -27,15 +27,15 @@
             <div class="sidebar-menu">
                 <div class="menu-group">
                     <div class="menu-title">БИБЛИОТЕКА</div>
-                    <a href="@Url.Action("Index", "Home")" class="menu-item active">
+                    <a asp-controller="Home" asp-action="Index" class="menu-item active">
                         <i class="bi bi-grid"></i>
                         <span class="menu-text">Редактор схем</span>
                     </a>
-                    <a href="@Url.Action("Processes", "Home")" class="menu-item">
+                    <a asp-controller="Home" asp-action="Processes" class="menu-item">
                         <i class="bi bi-pentagon"></i>
                         <span class="menu-text">Каталог процессов</span>
                     </a>
-                    <a href="@Url.Action("Reengineering", "Home")" class="menu-item">
+                <a asp-controller="AsIsToBe" asp-action="Index" class="menu-item">
                         <i class="bi bi-bar-chart-steps"></i>
                         <span class="menu-text">Анализ и реинжиниринг</span>
                     </a>
@@ -51,7 +51,7 @@
                         <i class="bi bi-people"></i>
                         <span class="menu-text">Роли и участники</span>
                     </a>
-                    <a href="#" class="menu-item">
+                    <a asp-controller="Metrics" asp-action="Index" class="menu-item">
                         <i class="bi bi-speedometer2"></i>
                         <span class="menu-text">Метрики процессов</span>
                     </a>

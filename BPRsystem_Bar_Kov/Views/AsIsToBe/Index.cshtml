@@ -1,0 +1,35 @@
+﻿@{
+    ViewData["Title"] = "Сравнение версий";
+}
+
+<div style="padding: 20px;">
+    <h2>Сравнение As-Is vs To-Be</h2>
+
+    <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+        <select id="from-select" class="form-select" style="width: 300px;">
+            <option value="">-- As-Is (было) --</option>
+        </select>
+        <select id="to-select" class="form-select" style="width: 300px;">
+            <option value="">-- To-Be (стало) --</option>
+        </select>
+        <button id="compare-btn" class="btn btn-primary">Сравнить</button>
+    </div>
+
+    <div id="compare-result" style="display: none;">
+        <table class="table table-bordered" style="max-width: 700px;">
+            <thead>
+                <tr>
+                    <th>Метрика</th>
+                    <th>As-Is (было)</th>
+                    <th>To-Be (стало)</th>
+                    <th>Дельта</th>
+                </tr>
+            </thead>
+            <tbody id="compare-tbody"></tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/compare.js"></script>
+}
