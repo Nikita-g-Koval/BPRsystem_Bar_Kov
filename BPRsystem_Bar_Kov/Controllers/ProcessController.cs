@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using BPRsystem_Bar_Kov.Data;
+﻿using BPRsystem_Bar_Kov.Data;
 using BPRsystem_Bar_Kov.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Xml.Linq;
+using BPRsystem_Bar_Kov.Helpers;
+using BPRsystem_Bar_Kov.Helpers.BPRsystem_Bar_Kov.Helpers;
 
 namespace BPRsystem_Bar_Kov.Controllers
 {
@@ -17,7 +20,7 @@ namespace BPRsystem_Bar_Kov.Controllers
             _context = context;
         }
 
-        // Метод сохранения диаграммы, передаётся только имя и xml
+        // Метод сохранения диаграммы
         [HttpPost("save")]
         public async Task<IActionResult> SaveDiagram([FromBody] SaveDiagramRequest request)
         {
@@ -52,7 +55,9 @@ namespace BPRsystem_Bar_Kov.Controllers
                 ProcessModelId = process.Id,
                 TotalDuration = request.TotalDuration,
                 TotalCost = request.TotalCost,
-                TaskCount = request.TaskCount
+                TaskCount = request.TaskCount,
+                BottleneckName = request.BottleneckName,
+                BottleneckDuration = request.BottleneckDuration
             };
             _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
@@ -84,7 +89,9 @@ namespace BPRsystem_Bar_Kov.Controllers
                 ProcessModelId = process.Id,
                 TotalDuration = request.TotalDuration,
                 TotalCost = request.TotalCost,
-                TaskCount = request.TaskCount
+                TaskCount = request.TaskCount,
+                BottleneckName = request.BottleneckName,
+                BottleneckDuration = request.BottleneckDuration
             };
             _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
@@ -103,22 +110,9 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
 
-            //по ParentId до корня ветки
-            long FindRoot(long id)
-            {
-                var cur = id;
-                var guard = 0;
-                while (guard++ < 10_000)
-                {
-                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return cur;
-                    cur = p.Value;
-                }
-                return cur;
-            }
-
             // Группировка по корню
             var latestIds = all
-                .GroupBy(x => FindRoot(x.Id))
+                .GroupBy(x => DiagramTreeHelper.FindRoot(x.Id, parentLookup))
                 .Select(g => g
                     .OrderByDescending(x => x.Version)
                     .ThenByDescending(x => x.CreatedAt)
@@ -143,6 +137,41 @@ namespace BPRsystem_Bar_Kov.Controllers
                 .ToListAsync();
 
             return Ok(list);
+        }
+
+        // Возвращает список всех схем с группировкой по корню (корневой ID, массив версий)
+        [HttpGet("list-all")]
+        public async Task<IActionResult> GetAllVersions()
+        {
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId, p.Name, p.Version, p.CreatedAt })
+                .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            var groups = all
+                .GroupBy(x => DiagramTreeHelper.FindRoot(x.Id, parentLookup))
+                .Select(g => new
+                {
+                    RootId = g.Key,
+                    Name = g.OrderBy(x => x.Version).First().Name,
+                    Versions = g
+                        .OrderByDescending(x => x.Version)
+                        .ThenByDescending(x => x.CreatedAt)
+                        .Select(x => new
+                        {
+                            x.Id,
+                            x.Name,
+                            x.Version,
+                            x.CreatedAt,
+                            x.ParentId
+                        })
+                        .ToList()
+                })
+                .OrderBy(g => g.Name)
+                .ToList();
+
+            return Ok(groups);
         }
 
 
@@ -234,6 +263,8 @@ namespace BPRsystem_Bar_Kov.Controllers
                     m.TotalDuration,
                     m.TotalCost,
                     m.TaskCount,
+                    m.BottleneckName,
+                    m.BottleneckDuration,
                     m.RecordedAt
                 })
                 .ToListAsync();
@@ -284,6 +315,46 @@ namespace BPRsystem_Bar_Kov.Controllers
             });
         }
 
+        // Метод расчёта узкого места (bottleneck)
+        private (string name, double duration) FindBottleneck(string bpmnXml)
+        {
+            if (string.IsNullOrEmpty(bpmnXml)) return ("—", 0);
+
+            try
+            {
+                var doc = System.Xml.Linq.XDocument.Parse(bpmnXml);
+                XNamespace bpmn = "http://www.omg.org/spec/BPMN/20100524/MODEL";
+                XNamespace bpr = "http://bprsystem.local/schema/bpr";
+
+                double maxDuration = 0;
+                string bottleneckName = "—";
+
+                foreach (var task in doc.Descendants(bpmn + "task")
+                             .Concat(doc.Descendants(bpmn + "userTask"))
+                             .Concat(doc.Descendants(bpmn + "serviceTask"))
+                             .Concat(doc.Descendants(bpmn + "scriptTask"))
+                             .Concat(doc.Descendants(bpmn + "manualTask"))
+                             .Concat(doc.Descendants(bpmn + "subProcess")))
+                {
+                    var durationAttr = task.Attribute(bpr + "duration");
+                    if (durationAttr != null && double.TryParse(durationAttr.Value, out double d))
+                    {
+                        if (d > maxDuration)
+                        {
+                            maxDuration = d;
+                            bottleneckName = task.Attribute("name")?.Value ?? task.Attribute("id")?.Value ?? "Без названия";
+                        }
+                    }
+                }
+
+                return (bottleneckName, maxDuration);
+            }
+            catch
+            {
+                return ("—", 0);
+            }
+        }
+
         // Data Transfer Object class для данных с фронтенда
         public class SaveDiagramRequest
         {
@@ -297,6 +368,8 @@ namespace BPRsystem_Bar_Kov.Controllers
             public double TotalDuration { get; set; }
             public double TotalCost { get; set; }
             public int TaskCount { get; set; }
+            public string? BottleneckName { get; set; }
+            public double BottleneckDuration { get; set; }
         }
 
 

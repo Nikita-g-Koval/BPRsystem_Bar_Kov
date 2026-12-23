@@ -135,9 +135,11 @@ function calculateDiagramMetrics() {
     let totalDuration = 0;
     let totalCost = 0;
     let taskCount = 0;
+    let maxDuration = 0;
+    let bottleneckName = null;
 
     elementRegistry.forEach(element => {
-        // Пропускаем стрелки, корневые элементы и лейблы
+        // Пропуск стрелок, корневых элементов и лейблов
         if (!element.businessObject) return;
 
         const bo = element.businessObject;
@@ -151,7 +153,13 @@ function calculateDiagramMetrics() {
             const cost = parseFloat(bo.cost);
 
             // !isNaN чтобы узнать, если пользователь передал строку, которую не получилось перевести в число
-            if (!isNaN(duration)) totalDuration += duration;
+            if (!isNaN(duration)) {
+                totalDuration += duration;
+                if (duration > maxDuration) {
+                    maxDuration = duration;
+                    bottleneckName = bo.name || element.id;
+                }
+            }
             if (!isNaN(cost)) totalCost += cost;
         }
     });
@@ -160,6 +168,8 @@ function calculateDiagramMetrics() {
         totalDuration,
         totalCost,
         taskCount,
+        bottleneckName: bottleneckName || "—",
+        bottleneckDuration: maxDuration,
         elementCount: elementRegistry.getAll().length
     };
 }
@@ -1340,7 +1350,9 @@ if (updateBtn) {
                 xml: xml,
                 totalDuration: metrics.totalDuration,
                 totalCost: metrics.totalCost,
-                taskCount: metrics.taskCount
+                taskCount: metrics.taskCount,
+                bottleneckName: metrics.bottleneckName,
+                bottleneckDuration: metrics.bottleneckDuration
             };
 
             const response = await fetch(`/api/process/${selectedId}`, {
@@ -1366,6 +1378,7 @@ if (updateBtn) {
 });
 }
 
+// Обработчик кнопки "Сохранить как новую версию"
 if (saveVersionBtn) {
     saveVersionBtn.addEventListener('click', async () => {
         // Валидация схемы
@@ -1395,7 +1408,9 @@ if (saveVersionBtn) {
                 parentId: selectedId, // <--- Ссылка на текущую версию(родителя)
                 totalDuration: metrics.totalDuration,
                 totalCost: metrics.totalCost,
-                taskCount: metrics.taskCount
+                taskCount: metrics.taskCount,
+                bottleneckName: metrics.bottleneckName,
+                bottleneckDuration: metrics.bottleneckDuration
             };
 
             const response = await fetch('/api/process/save', {
@@ -1616,7 +1631,9 @@ if (saveVersionBtn) {
                     xml: xml,
                     totalDuration: metrics.totalDuration,
                     totalCost: metrics.totalCost,
-                    taskCount: metrics.taskCount
+                    taskCount: metrics.taskCount,
+                    bottleneckName: metrics.bottleneckName,
+                    bottleneckDuration: metrics.bottleneckDuration
                 };
 
                 const response = await fetch('/api/process/save', {
@@ -1702,7 +1719,9 @@ async function runAutoSave() {
             xml: xml,
             totalDuration: metrics.totalDuration,
             totalCost: metrics.totalCost,
-            taskCount: metrics.taskCount
+            taskCount: metrics.taskCount,
+            bottleneckName: metrics.bottleneckName,
+            bottleneckDuration: metrics.bottleneckDuration
         };
 
         const response = await fetch(`/api/process/${currentDiagramId}`, {

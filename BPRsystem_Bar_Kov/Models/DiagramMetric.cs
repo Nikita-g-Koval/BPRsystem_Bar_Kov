@@ -12,6 +12,10 @@
         public double TotalCost { get; set; } // рубли
         public int TaskCount { get; set; } // кол-во задач
 
+        // Bottleneck
+        public string? BottleneckName { get; set; }
+        public double BottleneckDuration { get; set; }
+
         public DateTime RecordedAt { get; set; } = DateTime.UtcNow;
     }
 }

@@ -91,6 +91,12 @@ namespace BPRsystem_Bar_Kov.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<double>("BottleneckDuration")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("BottleneckName")
+                        .HasColumnType("text");
+
                     b.Property<long>("ProcessModelId")
                         .HasColumnType("bigint");
 
