@@ -129,6 +129,7 @@
         }
 
         #bpmn-container {
+            position: relative;
             flex: 1;
             min-width: 0;
             height: 100%;
@@ -279,14 +280,14 @@
 
         .custom-bpmn-sidebar {
             display: flex;
-            flex-direction: row;
+        flex-direction: row-reverse;
             width: 250px;
             min-width: 250px;
             height: 100%;
             background: #fff;
             border-right: 1px solid #ddd;
             box-sizing: border-box;
-            overflow: hidden;
+            overflow: visible;
         }
 
         .custom-sidebar-tools {
@@ -295,8 +296,13 @@
             width: 44px;
             padding: 6px 4px;
             gap: 4px;
-            background: #fafbfc;
-            border-right: 1px solid #eee;
+            background: #ffffff;
+            border-left: 1px solid #e5e7eb;
+            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.04);
+            box-sizing: border-box;
+            overflow-y: auto;
+            overflow-x: visible;
+
         }
 
         .custom-tool-btn {
@@ -725,6 +731,7 @@
         background: #f8f9fa;
         border-bottom: 1px solid #ddd;
         position: relative;
+    }
 
     /* ---------- Индикатор автосохранения (облачко) ---------- */
 
@@ -852,5 +859,157 @@
         .custom-tool-btn:disabled:hover {
             background: transparent;
         }
+        
+        /* Активное состояние кнопок-тумблеров (Grid/Snap) */
+        .custom-tool-btn.is-active {
+            background: #eef3ff;
+            color: #2874A6;
+            box-shadow: inset 0 0 0 1px #2874A6;
+        }
+        /* ======================
+       Мини-карта (левый нижний угол холста)
+       ====================== */
 
+        #custom-minimap.custom-minimap {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            width: 260px;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+            z-index: 90;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        #custom-minimap[hidden] {
+            display: none;
+        }
+
+        .custom-minimap-header {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 6px;
+            background: #f8fafc;
+            border-bottom: 1px solid #eef0f3;
+            font-size: 12px;
+            color: #374151;
+        }
+
+        .custom-minimap-btn {
+            width: 22px;
+            height: 22px;
+            border: none;
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            color: #374151;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .custom-minimap-btn:hover {
+                background: #eef3ff;
+                color: #2874A6;
+            }
+
+        .custom-minimap-zoom {
+            min-width: 42px;
+            text-align: center;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .custom-minimap-close {
+            margin-left: auto;
+            font-size: 16px;
+            color: #6b7280;
+        }
+
+            .custom-minimap-close:hover {
+                background: #fde8e8;
+                color: #c0392b;
+            }
+
+        .custom-minimap-body {
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            max-height: 180px;
+            overflow: hidden;
+        }
+
+        .custom-minimap-svg {
+            display: block;
+            cursor: pointer;
+            background: #fcfcfd;
+            border: 1px dashed #d1d5db;
+            border-radius: 6px;
+        }
+
+        .custom-minimap-viewport {
+            pointer-events: none;
+        }
+    /* ---------- Меню выгрузки файла ---------- */
+    .custom-tools-export-wrap {
+        position: relative;
+    }
+
+    .custom-export-menu {
+        position: fixed; /* было absolute */
+        min-width: 130px;
+        padding: 4px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+        z-index: 1000; /* поверх холста и панели свойств */
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        /* left/top задаются через JS */
+    }
+
+        .custom-export-menu[hidden] {
+            display: none;
+        }
+
+        .custom-export-menu button {
+            border: none;
+            background: transparent;
+            text-align: left;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #374151;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+            .custom-export-menu button:hover {
+                background: #eef3ff;
+                color: #2874A6;
+            }
+
+    .custom-tool-btn svg {
+        display: block;
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+    }
+
+    .custom-tool-btn:disabled svg {
+        opacity: 0.4;
+    }
 </style>

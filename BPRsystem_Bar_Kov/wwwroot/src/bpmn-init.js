@@ -15,7 +15,7 @@ const bpmnModeler = new BpmnModeler({
         {
             __init__: ['customPaletteProvider'],
             customPaletteProvider: ['type', CustomPaletteProvider]
-        }
+        },
     ]
 });
 
@@ -53,38 +53,9 @@ let currentDiagramId = null;
 let isLoadingDiagram = false;         
 let isSystemUpdate = false;           // перекраска/подсветка — не считаем за пользовательское изменение
 
-
-
-// Команды, которые считаем значимыми изменениями схемы. (Помог дипсик, но лучше самим еще обсудить)
-const SEMANTIC_COMMANDS = new Set([
-    'element.updateProperties',      // изменение свойств элемента
-    'element.updateLabel',           // изменение метки
-    'element.updateDocumentation',   // изменение документации
-    'shape.create',                  // создание фигуры
-    'shape.delete',                  // удаление фигуры
-    'shape.move',                    // перемещение фигуры
-    'shape.resize',                  // изменение размера
-    'shape.toggleCollapse',          // свернуть/развернуть подпроцесс
-    'connection.create',             // создание связи
-    'connection.delete',             // удаление связи
-    'connection.reconnect',          // переподключение связи
-    'connection.updateWaypoints',    // изменение изгибов связи
-    'elements.move',                 // перемещение группы элементов
-    'elements.delete',               // удаление группы элементов
-    'elements.create',               // создание группы элементов
-    'copyPaste.paste',               // вставка
-    'label.create',                  // создание метки
-    'label.update'                   // обновление метки
-]);
-
-// ======================
-// Индикатор автосохранения (облачко в правом углу тулбара)
-// ======================
-
+//Индикатор автосохранения ОБЛАЧКО
 const autoSaveIndicatorEl = document.getElementById('autosave-indicator');
-
-/**
- * Состояния:
+/** Состояния:
  *   'idle'    — нейтральное (серое), когда диаграмма открыта
  *   'success' — последнее сохранение успешно (зелёное)
  *   'error'   — ошибка сохранения (красное)
@@ -101,15 +72,7 @@ function setAutoSaveIndicator(state, detail = '') {
     else { el.title = detail || 'Автосохранение'; }
 }
 
-// Совместимость со старыми вызовами
-function updateAutoSaveIndicator() {
-    setAutoSaveIndicator('idle');
-}
-// Если есть ошибка автосохранения
-function showAutoSaveError(detail = '') {
-    setAutoSaveIndicator('error', detail || 'Ошибка сохранения');
-}
-
+// Раскраска по типам, пунктир для непрерывающих событий и подсветка невалидных шлюзов.
 function runFullRecolor() {
     isSystemUpdate = true;
     try {
@@ -121,8 +84,7 @@ function runFullRecolor() {
     }
 }
 
-
-
+// Планировщик перекраски элементов
 function scheduleFullRecolor() {
     setTimeout(runFullRecolor, 0);
     setTimeout(runFullRecolor, 100);
@@ -182,10 +144,7 @@ bpmnModeler.on('commandStack.changed', () => {
     }, 200);
 });
 
-// ======================
-// Автоматическая раскраска по типу
-// ======================
-
+// АВТОМАТИЧЕСКАЯ РАСКРАСКА ПО ТИПУ ЭЛЕМЕНТА
 const BPMN_COLORS = {
     events: { fill: '#D5F5E3', stroke: '#239B56' },
     activities: { fill: '#D6EAF8', stroke: '#2874A6' },
@@ -194,14 +153,14 @@ const BPMN_COLORS = {
     flows: { stroke: '#566573' },
     pools: { fill: '#F8F9F9', stroke: '#566573' }
 };
-
+// Проверка на пул/дорожку (ПОДЛОЖКА или нет?)
 function isContainerElement(element) {
     return !!(element && element.businessObject && (
         element.businessObject.$instanceOf('bpmn:Participant') ||
         element.businessObject.$instanceOf('bpmn:Lane')
     ));
 }
-
+// РЕШАЕТ какой цвет у элементы, цветовая группа элемента по BPMN-типу (объект из BPMN_COLORS), null — если красить не нужно.
 function getElementColor(element) {
     if (!element || !element.businessObject || element.labelTarget) return null;
     const bo = element.businessObject;
@@ -217,7 +176,7 @@ function getElementColor(element) {
 
     return null;
 }
-
+// КРАСИТ - применяет цвет группы элемента напрямую к его SVG
 function applyElementColor(element) {
     if (!element || element.labelTarget) return;
     if (element.type === 'label') return;
@@ -238,7 +197,7 @@ function applyElementColor(element) {
         if (colors.stroke) shape.style.stroke = colors.stroke;
     });
 }
-
+// СОБЛЮДАЕТ ПОРЯДОК - раскрашивает все элементы схемы: сначала подложки (пулы/дорожки), потом остальные.
 function applyAllColors() {
     const nonContainers = [];
     const containers = [];
@@ -258,15 +217,32 @@ function applyAllColors() {
     containers.forEach(el => applyElementColor(el));
     nonContainers.forEach(el => applyElementColor(el));
 }
+
 // ПЕРЕКРАСКА\ПОДСВЕТКА
 bpmnModeler.on('shape.added', event => {
     const el = event.element;
     if (!el || !el.businessObject) return;
     scheduleFullRecolor();
 });
-
+// Перекраска при добавлении стрелки (вручную или при импорте) и по завершении импорта схемы.
 bpmnModeler.on('connection.added', () => scheduleFullRecolor());
 bpmnModeler.on('import.done', () => scheduleFullRecolor());
+// Перекраска при перемещении, удалении, ресайзе и undo/redo
+const RECOLOR_COMMANDS = [
+    'shape.move',
+    'elements.move',
+    'shape.delete',
+    'elements.delete',
+    'shape.resize',
+    'shape.replace',
+    'connection.reconnect',
+    'element.updateLabel'
+];
+RECOLOR_COMMANDS.forEach(command => {
+    eventBus.on(`commandStack.${command}.executed`, scheduleFullRecolor);
+    eventBus.on(`commandStack.${command}.reverted`, scheduleFullRecolor);
+});
+eventBus.on('directEditing.complete', scheduleFullRecolor);
 
 //АВТОСОХРАНЕНИЕ
 bpmnModeler.on('commandStack.changed', () => {
@@ -1250,6 +1226,31 @@ bpmnModeler.on('selection.changed', (event) => {
         }
     });
 
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~Ctrl+S
+    document.addEventListener('keydown', (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (!ctrl || e.altKey || e.shiftKey) return;
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
+            t.tagName === 'SELECT' || t.isContentEditable)) {
+            return;
+        }
+
+        if (e.code === 'KeyS') {
+            e.preventDefault(); 
+            if (isDiagramSelected()) {
+                // Схема уже сохранена — перезаписываем изменения.
+                // Валидация и проверка названия уже внутри обработчика updateBtn
+                if (updateBtn) updateBtn.click();
+            } else {
+                // Схема новая — открываем поле для названия
+                showNewSchemeBox(true);
+                updateToolbarState();
+            }
+        }
+    });
+
+
     // ---------- Утилиты ----------
 
     function closeAllMenus() {
@@ -1787,10 +1788,8 @@ async function refreshVersionsDropdown() {
         versionsList.innerHTML = '<p class="dropdown-empty">Не удалось загрузить версии</p>';
     }
 }
-// ======================
-// Кнопки «Отменить» / «Повторить» в боковой панели
-// ======================
 
+// ОТМЕНИТЬ/ПОВТОРИТЬ
 function initUndoRedoButtons() {
     const toolsStrip =
         document.querySelector('.custom-sidebar-tools') ||
@@ -1815,15 +1814,13 @@ function initUndoRedoButtons() {
 
     const undoBtn = makeButton('undo-btn', '⟲', 'Отменить (Ctrl+Z)', () => {
         if (commandStack.canUndo()) {
-            commandStack.undo();
-            triggerAutoSave();      
+            commandStack.undo();      
         }
     });
 
     const redoBtn = makeButton('redo-btn', '⟳', 'Повторить (Ctrl+Y)', () => {
         if (commandStack.canRedo()) {
             commandStack.redo();
-            triggerAutoSave();
         }
     });
 
@@ -1843,3 +1840,712 @@ function initUndoRedoButtons() {
 
 startWhenReady(() => setTimeout(initUndoRedoButtons, 50));
 
+// МАСШТАБ, СЕТКА
+function initSidebarViewTools() {
+    const toolsStrip =
+        document.querySelector('.custom-sidebar-tools') ||
+        document.querySelector('.custom-bpmn-sidebar');
+
+    if (!toolsStrip || document.getElementById('zoom-in-btn')) return;
+
+    const canvas = bpmnModeler.get('canvas');
+    const container = document.getElementById('bpmn-container');
+
+    // ---------- Состояние ----------
+    let gridEnabled = false;
+
+    function makeBtn(id, label, title, onClick) {
+        const btn = document.createElement('button');
+        btn.id = id;
+        btn.type = 'button';
+        btn.className = 'custom-tool-btn';
+        btn.title = title;
+        btn.innerHTML = `<span style="font-size:16px;line-height:1;">${label}</span>`;
+        btn.addEventListener('click', onClick);
+        return btn;
+    }
+
+    // ---------- Zoom ----------
+    const zoomInBtn = makeBtn('zoom-in-btn', '＋', 'Приблизить', () => zoomBy(1.2));
+    const zoomOutBtn = makeBtn('zoom-out-btn', '−', 'Отдалить', () => zoomBy(1 / 1.2));
+    const fitBtn = makeBtn('fit-screen-btn', '⤢', 'Сбросить масштаб (Fit to screen)', () => {
+        canvas.zoom('fit-viewport', 'auto');
+        syncZoomButtons();
+    });
+
+    // ---------- Grid / Snap ----------
+    const gridBtn = makeBtn('grid-btn', '▦', 'Показать/скрыть сетку', () => {
+        gridEnabled = !gridEnabled;
+        applyGrid();
+        gridBtn.classList.toggle('is-active', gridEnabled);
+    });
+
+    // ---------- Вставка ----------
+    toolsStrip.appendChild(zoomInBtn);
+    toolsStrip.appendChild(zoomOutBtn);
+    toolsStrip.appendChild(fitBtn);
+    toolsStrip.appendChild(gridBtn);
+
+    // ---------- Zoom helpers ----------
+    function zoomBy(factor) {
+        const current = canvas.zoom();
+        canvas.zoom(Math.min(4, Math.max(0.2, current * factor)));
+        syncZoomButtons();
+    }
+
+    function syncZoomButtons() {
+        const z = canvas.zoom();
+        zoomOutBtn.disabled = z <= 0.2;
+        zoomInBtn.disabled = z >= 4;
+    }
+
+    // ---------- Grid: реальная SVG-сетка внутри djs-container ----------
+    function applyGrid() {
+        if (!container) return;
+
+        const djsContainer = container.querySelector('.djs-container');
+        if (!djsContainer) return;
+
+        let gridSvg = djsContainer.querySelector('.custom-grid-svg');
+
+        if (!gridEnabled) {
+            if (gridSvg) gridSvg.remove();
+            return;
+        }
+
+        if (!gridSvg) {
+            gridSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            gridSvg.classList.add('custom-grid-svg');
+            gridSvg.setAttribute('width', '100%');
+            gridSvg.setAttribute('height', '100%');
+            gridSvg.style.position = 'absolute';
+            gridSvg.style.inset = '0';
+            gridSvg.style.pointerEvents = 'none';
+            gridSvg.style.zIndex = '0';
+
+            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            const pattern = document.createElementNS('http://www.w3.org/2000/svg', 'pattern');
+            pattern.setAttribute('id', 'custom-grid-pattern');
+            pattern.setAttribute('width', '20');
+            pattern.setAttribute('height', '20');
+            pattern.setAttribute('patternUnits', 'userSpaceOnUse');
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M 20 0 L 0 0 0 20');
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', 'rgba(40,116,166,0.15)');
+            path.setAttribute('stroke-width', '1');
+
+            pattern.appendChild(path);
+            defs.appendChild(pattern);
+            gridSvg.appendChild(defs);
+
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('width', '100%');
+            rect.setAttribute('height', '100%');
+            rect.setAttribute('fill', 'url(#custom-grid-pattern)');
+            gridSvg.appendChild(rect);
+
+            // Вставляем ПЕРВЫМ ребёнком, чтобы сетка была под диаграммой
+            djsContainer.insertBefore(gridSvg, djsContainer.firstChild);
+        }
+
+        // Синхронизировать сетку с viewbox (чтобы клетки "двигались" вместе с холстом)
+        syncGridToViewbox();
+    }
+
+    function syncGridToViewbox() {
+        const gridSvg = container?.querySelector('.custom-grid-svg');
+        if (!gridSvg) return;
+
+        try {
+            const vb = canvas.viewbox();
+            const pattern = gridSvg.querySelector('#custom-grid-pattern');
+            const rect = gridSvg.querySelector('rect');
+            if (!pattern || !rect) return;
+
+            // Размер клетки в экранных пикселях = 20 * vb.scale
+            const cell = 20 * vb.scale;
+            pattern.setAttribute('width', cell);
+            pattern.setAttribute('height', cell);
+
+            const path = pattern.querySelector('path');
+            if (path) {
+                path.setAttribute('d', `M ${cell} 0 L 0 0 0 ${cell}`);
+            }
+
+            // Сдвиг сетки по viewbox
+            rect.setAttribute('x', (-vb.x * vb.scale) % cell);
+            rect.setAttribute('y', (-vb.y * vb.scale) % cell);
+            rect.setAttribute('width', '200%');
+            rect.setAttribute('height', '200%');
+        } catch (e) {
+            console.warn('Grid sync error:', e);
+        }
+    }
+
+    // ---------- Реакции ----------
+    bpmnModeler.on('canvas.viewbox.changed', () => {
+        syncZoomButtons();
+        syncGridToViewbox();
+    });
+
+    bpmnModeler.on('import.done', () => {
+        setTimeout(() => {
+            syncZoomButtons();
+            if (gridEnabled) syncGridToViewbox();
+        }, 50);
+    });
+
+    // Начальное состояние
+    syncZoomButtons();
+}
+
+// МИНИ КАРТА
+function initMinimap() {
+    const toolsStrip =
+        document.querySelector('.custom-sidebar-tools') ||
+        document.querySelector('.custom-bpmn-sidebar');
+    if (!toolsStrip || document.getElementById('minimap-btn')) return;
+
+    const canvas = bpmnModeler.get('canvas');
+    const container = document.getElementById('bpmn-container');
+    if (!container) return;
+
+    // ---------- Кнопка-тумблер ----------
+    const btn = document.createElement('button');
+    btn.id = 'minimap-btn';
+    btn.type = 'button';
+    btn.className = 'custom-tool-btn';
+    btn.title = 'Показать/скрыть мини-карту';
+    btn.innerHTML = `<span style="font-size:15px;line-height:1;">🗺</span>`;
+    toolsStrip.appendChild(btn);
+
+    let minimapWrap = null;
+    let minimapSvg = null;
+    let viewportRect = null;
+    let isOpen = false;
+    let currentScale = 1;
+
+    function ensureMinimap() {
+        if (minimapWrap) return;
+        minimapWrap = document.createElement('div');
+        minimapWrap.id = 'custom-minimap';
+        minimapWrap.className = 'custom-minimap';
+        minimapWrap.hidden = true;
+
+        const header = document.createElement('div');
+        header.className = 'custom-minimap-header';
+
+        const zoomOut = document.createElement('button');
+        zoomOut.type = 'button';
+        zoomOut.className = 'custom-minimap-btn';
+        zoomOut.textContent = '−';
+
+        const zoomLabel = document.createElement('span');
+        zoomLabel.className = 'custom-minimap-zoom';
+        zoomLabel.textContent = '100%';
+
+        const zoomIn = document.createElement('button');
+        zoomIn.type = 'button';
+        zoomIn.className = 'custom-minimap-btn';
+        zoomIn.textContent = '+';
+
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'custom-minimap-btn custom-minimap-close';
+        close.textContent = '×';
+
+        header.appendChild(zoomOut);
+        header.appendChild(zoomLabel);
+        header.appendChild(zoomIn);
+        header.appendChild(close);
+        minimapWrap.appendChild(header);
+
+        const body = document.createElement('div');
+        body.className = 'custom-minimap-body';
+        minimapWrap.appendChild(body);
+
+        minimapSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        minimapSvg.classList.add('custom-minimap-svg');
+        body.appendChild(minimapSvg);
+
+        viewportRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        viewportRect.classList.add('custom-minimap-viewport');
+        minimapSvg.appendChild(viewportRect);
+
+        container.appendChild(minimapWrap);
+
+        zoomOut.addEventListener('click', () => {
+            currentScale = Math.max(0.3, currentScale - 0.1);
+            renderMinimap(currentScale);
+            zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+        });
+        zoomIn.addEventListener('click', () => {
+            currentScale = Math.min(2, currentScale + 0.1);
+            renderMinimap(currentScale);
+            zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+        });
+        close.addEventListener('click', () => toggleMinimap(false));
+
+        minimapWrap._zoomLabel = zoomLabel;
+    }
+
+    function getDiagramElements() {
+        return bpmnModeler.get('elementRegistry').getAll().filter(el => {
+            if (!el || !el.businessObject) return false;
+            if (el.type === 'label') return false;
+
+            const bo = el.businessObject;
+            if (bo.$instanceOf('bpmn:Process') || bo.$instanceOf('bpmn:Collaboration') || bo.$instanceOf('bpmn:Definitions')) {
+                return false;
+            }
+
+            // Связи 
+            if (bo.$instanceOf('bpmn:SequenceFlow') || bo.$instanceOf('bpmn:MessageFlow') || bo.$instanceOf('bpmn:Association')) {
+                return Array.isArray(el.waypoints) && el.waypoints.length >= 2;
+            }
+
+            // Для фигур нужны координаты
+            return typeof el.x === 'number' && typeof el.y === 'number';
+        });
+    }
+
+function renderMinimap(scale = 1) {
+    if (!minimapSvg) return;
+    try {
+        const elements = getDiagramElements();
+
+        if (!elements.length) {
+            minimapSvg.innerHTML = '';
+            minimapSvg.setAttribute('width', 220);
+            minimapSvg.setAttribute('height', 150);
+            minimapSvg.setAttribute('viewBox', '0 0 220 150');
+            return;
+        }
+
+        // ---------- BBox с учётом waypoints связей ----------
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+        elements.forEach(el => {
+            const bo = el.businessObject;
+            const isConnection = bo.$instanceOf('bpmn:SequenceFlow') ||
+                bo.$instanceOf('bpmn:MessageFlow') ||
+                bo.$instanceOf('bpmn:Association');
+
+            if (isConnection) {
+                if (Array.isArray(el.waypoints)) {
+                    el.waypoints.forEach(pt => {
+                        minX = Math.min(minX, pt.x);
+                        minY = Math.min(minY, pt.y);
+                        maxX = Math.max(maxX, pt.x);
+                        maxY = Math.max(maxY, pt.y);
+                    });
+                }
+            } else if (typeof el.x === 'number' && typeof el.y === 'number') {
+                minX = Math.min(minX, el.x);
+                minY = Math.min(minY, el.y);
+                maxX = Math.max(maxX, el.x + (el.width || 0));
+                maxY = Math.max(maxY, el.y + (el.height || 0));
+            }
+        });
+
+        if (!isFinite(minX)) return;
+
+        const padding = 20;
+        const bboxW = (maxX - minX) + padding * 2;
+        const bboxH = (maxY - minY) + padding * 2;
+
+        const mapW = 220;
+        const mapH = 150;
+        const fitScale = Math.min(mapW / bboxW, mapH / bboxH) * scale;
+
+        const svgW = Math.max(60, bboxW * fitScale);
+        const svgH = Math.max(40, bboxH * fitScale);
+
+        minimapSvg.setAttribute('width', svgW);
+        minimapSvg.setAttribute('height', svgH);
+        minimapSvg.setAttribute('viewBox', `${minX - padding} ${minY - padding} ${bboxW} ${bboxH}`);
+
+        // ---------- Очистка (viewportRect остаётся) ----------
+        Array.from(minimapSvg.children).forEach(child => {
+            if (child !== viewportRect) minimapSvg.removeChild(child);
+        });
+
+        // ---------- Отрисовка ----------
+        elements.forEach(el => {
+            const bo = el.businessObject;
+            const isConnection = bo.$instanceOf('bpmn:SequenceFlow') ||
+                bo.$instanceOf('bpmn:MessageFlow') ||
+                bo.$instanceOf('bpmn:Association');
+
+            // --- СВЯЗИ ---
+            if (isConnection) {
+                if (!Array.isArray(el.waypoints) || el.waypoints.length < 2) return;
+                const pointsStr = el.waypoints
+                    .map(pt => `${pt.x},${pt.y}`)
+                    .join(' ');
+
+                const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                polyline.setAttribute('points', pointsStr);
+                polyline.setAttribute('fill', 'none');
+                polyline.setAttribute('stroke', '#566573');
+                polyline.setAttribute('stroke-width', 1.2);
+                polyline.setAttribute('stroke-linecap', 'round');
+                polyline.setAttribute('stroke-linejoin', 'round');
+
+                // Стрелка на конце (опционально) — маленький треугольник
+                const last = el.waypoints[el.waypoints.length - 1];
+                const prev = el.waypoints[el.waypoints.length - 2];
+                const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+                const arrowSize = 6;
+                const arrowPts = [
+                    `${last.x},${last.y}`,
+                    `${last.x - arrowSize * Math.cos(angle - Math.PI / 6)},${last.y - arrowSize * Math.sin(angle - Math.PI / 6)}`,
+                    `${last.x - arrowSize * Math.cos(angle + Math.PI / 6)},${last.y - arrowSize * Math.sin(angle + Math.PI / 6)}`
+                ].join(' ');
+
+                const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                arrow.setAttribute('points', arrowPts);
+                arrow.setAttribute('fill', '#566573');
+
+                minimapSvg.insertBefore(polyline, viewportRect);
+                minimapSvg.insertBefore(arrow, viewportRect);
+                return;
+            }
+
+            // --- ФИГУРЫ ---
+            if (typeof el.x !== 'number' || typeof el.y !== 'number') return;
+            const w = el.width || 10;
+            const h = el.height || 10;
+            let shape;
+
+            if (bo.$instanceOf('bpmn:Event')) {
+                shape = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                shape.setAttribute('cx', el.x + w / 2);
+                shape.setAttribute('cy', el.y + h / 2);
+                shape.setAttribute('r', Math.max(w, h) / 2);
+            } else if (bo.$instanceOf('bpmn:Gateway')) {
+                shape = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                const cx = el.x + w / 2, cy = el.y + h / 2;
+                const r = Math.max(w, h) / 2;
+                shape.setAttribute('points', `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`);
+            } else {
+                shape = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                shape.setAttribute('x', el.x);
+                shape.setAttribute('y', el.y);
+                shape.setAttribute('width', w);
+                shape.setAttribute('height', h);
+            }
+
+            shape.setAttribute('fill', 'rgba(40,116,166,0.15)');
+            shape.setAttribute('stroke', '#2874A6');
+            shape.setAttribute('stroke-width', 1);
+            minimapSvg.insertBefore(shape, viewportRect);
+        });
+
+        // ---------- Рамка видимой области ----------
+        const vb = canvas.viewbox();
+        viewportRect.setAttribute('x', vb.x);
+        viewportRect.setAttribute('y', vb.y);
+        viewportRect.setAttribute('width', vb.width);
+        viewportRect.setAttribute('height', vb.height);
+        viewportRect.setAttribute('fill', 'rgba(40,116,166,0.10)');
+        viewportRect.setAttribute('stroke', '#2874A6');
+        viewportRect.setAttribute('stroke-width', 2);
+        viewportRect.setAttribute('vector-effect', 'non-scaling-stroke');
+
+        // ---------- Клик — центрировать холст ----------
+        minimapSvg.onclick = (e) => {
+            const rect = minimapSvg.getBoundingClientRect();
+            const relX = (e.clientX - rect.left) / rect.width;
+            const relY = (e.clientY - rect.top) / rect.height;
+            const targetX = (minX - padding) + relX * bboxW;
+            const targetY = (minY - padding) + relY * bboxH;
+            const viewbox = canvas.viewbox();
+            canvas.viewbox({
+                x: targetX - viewbox.width / 2,
+                y: targetY - viewbox.height / 2,
+                width: viewbox.width,
+                height: viewbox.height
+            });
+        };
+    } catch (err) {
+        console.warn('Minimap render error:', err);
+    }
+}
+
+    function toggleMinimap(open) {
+        isOpen = typeof open === 'boolean' ? open : !isOpen;
+        if (isOpen) {
+            ensureMinimap();
+            minimapWrap.hidden = false;
+            btn.classList.add('is-active');
+            requestAnimationFrame(() => {
+                renderMinimap(currentScale);
+                if (minimapWrap._zoomLabel) {
+                    minimapWrap._zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+                }
+            });
+        } else {
+            if (minimapWrap) minimapWrap.hidden = true;
+            btn.classList.remove('is-active');
+        }
+    }
+
+    btn.addEventListener('click', () => toggleMinimap());
+
+    let t = null;
+    const schedule = () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+            if (isOpen) renderMinimap(currentScale);
+        }, 200);
+    };
+
+    bpmnModeler.on('canvas.viewbox.changed', schedule);
+    bpmnModeler.on('commandStack.changed', schedule);
+    bpmnModeler.on('import.done', schedule);
+}
+
+//ЗАГРУЗКА И ВЫГРУЗКА ФАЙЛА
+function initFileImportExport() {
+    const toolsStrip =
+        document.querySelector('.custom-sidebar-tools') ||
+        document.querySelector('.custom-bpmn-sidebar');
+
+    if (!toolsStrip || document.getElementById('import-file-btn')) return;
+
+    //Скрытый input для загрузки
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.bpmn,.xml,application/xml,text/xml';
+    fileInput.style.display = 'none';
+    fileInput.id = 'bpmn-file-input';
+    toolsStrip.appendChild(fileInput);
+    // Кнопка "Открыть с устройства"
+    const importBtn = document.createElement('button');
+    importBtn.id = 'import-file-btn';
+    importBtn.type = 'button';
+    importBtn.className = 'custom-tool-btn';
+    importBtn.title = 'Открыть с устройства (.bpmn / .xml)';
+    importBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+        <path d="M12 11v6"/>
+        <path d="M9 14l3-3 3 3"/> </svg>`;
+
+    importBtn.addEventListener('click', () => {
+        fileInput.value = '';
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        try {
+            const text = await file.text();
+            await bpmnModeler.importXML(text);
+            setTimeout(() => scheduleFullRecolor(), 50);
+            console.log('Файл загружен:', file.name);
+
+            currentDiagramId = null;
+            pendingAutoSave = false;
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+            setAutoSaveIndicator('idle');
+            if (diagramSelect) diagramSelect.value = '';
+            if (typeof window.updateToolbarState === 'function') {
+                window.updateToolbarState();
+            }
+            await captureXmlSnapshot();
+        } catch (err) {
+            console.error('Ошибка открытия файла:', err);
+            alert('Не удалось открыть файл. Проверьте, что это корректный BPMN/XML.');
+        }
+    });
+
+    // ВЫГРУЗКА И МЕНЮ
+    // Кнопка "Скачать файл на устройство"
+    const exportWrap = document.createElement('div');
+    exportWrap.className = 'custom-tools-export-wrap';
+    const exportBtn = document.createElement('button');
+    exportBtn.id = 'export-file-btn';
+    exportBtn.type = 'button';
+    exportBtn.className = 'custom-tool-btn';
+    exportBtn.title = 'Скачать файл на устройство';
+    exportBtn.innerHTML = ` <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/>
+        <path d="M8 11l4 4 4-4"/>
+        <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/> </svg>`;
+    exportWrap.appendChild(exportBtn);
+    const exportMenu = document.createElement('div');
+    exportMenu.className = 'custom-export-menu';
+    exportMenu.hidden = true;
+    const exportFormats = [
+        { id: 'bpmn', label: 'BPMN (.bpmn)' },
+        { id: 'xml', label: 'XML (.xml)' },
+        { id: 'json', label: 'JSON (.json)' },
+        { id: 'png', label: 'PNG (.png)' }
+    ];
+    exportFormats.forEach(fmt => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.dataset.format = fmt.id;
+        item.textContent = fmt.label;
+        item.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            exportMenu.hidden = true;
+            await exportDiagramAs(fmt.id);
+        });
+        exportMenu.appendChild(item);
+    });
+    exportWrap.appendChild(exportMenu);
+    exportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportMenu.hidden = !exportMenu.hidden;
+    });
+    // Закрытие меню
+    document.addEventListener('click', (e) => {
+        if (!exportWrap.contains(e.target)) {
+            exportMenu.hidden = true;
+        }
+    });
+    toolsStrip.prepend(exportWrap);
+    toolsStrip.prepend(importBtn);
+}
+
+// ЭКСПОРТ ДИАГРАММЫ В РАЗНЫХ ФОРМАТАХ (.bpmn / .xml / .json / .png)
+async function exportDiagramAs(format) {
+    try {
+        // Имя файла (без расширения)
+        let baseName = 'diagram';
+        if (diagramNameInput && diagramNameInput.value.trim()) {
+            baseName = diagramNameInput.value.trim().replace(/[\\/:*?"<>|]+/g, '_');
+        }
+        if (format === 'bpmn' || format === 'xml') {
+            const { xml } = await bpmnModeler.saveXML({ format: true });
+            downloadBlob(
+                new Blob([xml], { type: 'application/xml' }),
+                `${baseName}.${format}`
+            );
+            return;
+        }
+        if (format === 'json') {
+            const json = exportDiagramToJson();
+            downloadBlob(
+                new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' }),
+                `${baseName}.json`
+            );
+            return;
+        }
+        if (format === 'png') {
+            await exportDiagramToPng(baseName);
+            return;
+        }
+    } catch (err) {
+        console.error('Ошибка экспорта:', err);
+        alert('Не удалось выгрузить файл.');
+    }
+}
+// Универсальная функция скачивания
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+//JSON 
+function exportDiagramToJson() {
+    const elements = bpmnModeler.get('elementRegistry').getAll();
+    const result = {
+        exportedAt: new Date().toISOString(),
+        elements: []
+    };
+
+    elements.forEach(el => {
+        if (!el || !el.businessObject) return;
+        if (el.type === 'label') return;
+
+        const bo = el.businessObject;
+        const item = {
+            id: el.id,
+            type: bo.$type,
+            name: bo.name || null,
+            documentation: (bo.documentation || []).map(d => d.text || '').filter(Boolean),
+            x: typeof el.x === 'number' ? el.x : null,
+            y: typeof el.y === 'number' ? el.y : null,
+            width: el.width || null,
+            height: el.height || null,
+            waypoints: Array.isArray(el.waypoints)
+                ? el.waypoints.map(p => ({ x: p.x, y: p.y }))
+                : null
+        };
+        ['duration', 'cost', 'resourceCount', 'resourceRole',
+            'successProbability', 'waitingTime', 'transitionProbability',
+            'gatewayDelay', 'activationCount'].forEach(k => {
+                if (bo[k] !== undefined && bo[k] !== null) item[k] = bo[k];
+            });
+
+        result.elements.push(item);
+    });
+
+    return result;
+}
+//PNG
+async function exportDiagramToPng(baseName) {
+    const { svg } = await bpmnModeler.saveSVG();
+    // Чтобы узнать размеры
+    const parser = new DOMParser();
+    const svgDoc = parser.parseFromString(svg, 'image/svg+xml');
+    const svgEl = svgDoc.querySelector('svg');
+    let width = parseInt(svgEl.getAttribute('width'), 10);
+    let height = parseInt(svgEl.getAttribute('height'), 10);
+    if (!width || !height) {
+        const vb = svgEl.getAttribute('viewBox') || '';
+        const parts = vb.split(/\s+/).map(Number);
+        width = parts[2] || 1200;
+        height = parts[3] || 800;
+    }
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // SVG как изображение
+    const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve();
+        };
+        img.onerror = reject;
+        img.src = url;
+    });
+    URL.revokeObjectURL(url);
+    // Преобразование в PNG-блоб и скачивание
+    await new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+            if (blob) downloadBlob(blob, `${baseName}.png`);
+            resolve();
+        }, 'image/png');
+    });
+}
+
+startWhenReady(() => setTimeout(initFileImportExport, 150));
+
+startWhenReady(() => setTimeout(initMinimap, 120));
+
+startWhenReady(() => setTimeout(initSidebarViewTools, 80));
