@@ -315,46 +315,6 @@ namespace BPRsystem_Bar_Kov.Controllers
             });
         }
 
-        // Метод расчёта узкого места (bottleneck)
-        private (string name, double duration) FindBottleneck(string bpmnXml)
-        {
-            if (string.IsNullOrEmpty(bpmnXml)) return ("—", 0);
-
-            try
-            {
-                var doc = System.Xml.Linq.XDocument.Parse(bpmnXml);
-                XNamespace bpmn = "http://www.omg.org/spec/BPMN/20100524/MODEL";
-                XNamespace bpr = "http://bprsystem.local/schema/bpr";
-
-                double maxDuration = 0;
-                string bottleneckName = "—";
-
-                foreach (var task in doc.Descendants(bpmn + "task")
-                             .Concat(doc.Descendants(bpmn + "userTask"))
-                             .Concat(doc.Descendants(bpmn + "serviceTask"))
-                             .Concat(doc.Descendants(bpmn + "scriptTask"))
-                             .Concat(doc.Descendants(bpmn + "manualTask"))
-                             .Concat(doc.Descendants(bpmn + "subProcess")))
-                {
-                    var durationAttr = task.Attribute(bpr + "duration");
-                    if (durationAttr != null && double.TryParse(durationAttr.Value, out double d))
-                    {
-                        if (d > maxDuration)
-                        {
-                            maxDuration = d;
-                            bottleneckName = task.Attribute("name")?.Value ?? task.Attribute("id")?.Value ?? "Без названия";
-                        }
-                    }
-                }
-
-                return (bottleneckName, maxDuration);
-            }
-            catch
-            {
-                return ("—", 0);
-            }
-        }
-
         // Data Transfer Object class для данных с фронтенда
         public class SaveDiagramRequest
         {

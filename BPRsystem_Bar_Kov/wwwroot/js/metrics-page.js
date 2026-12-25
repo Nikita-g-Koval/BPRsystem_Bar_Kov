@@ -34,7 +34,7 @@ async function loadFamiliesAndLists() {
     const res = await fetch('/api/process/list-all');
     familiesCache = await res.json();
 
-    // Основной селект метрик — тоже заполним всеми версиями (плоский список)
+    // Основной селект метрик — заполнение всеми версиями (плоский список)
     selectMetrics.innerHTML = '<option value="">-- Выберите схему --</option>';
 
     familiesCache.forEach(family => {
@@ -125,7 +125,7 @@ async function loadMetrics(id) {
         document.getElementById('kpi-delta').textContent = '—';
     }
 
-    // Узкое место (пока — просто самая долгая задача из последнего снимка, если бэкенд вернёт)
+    // Узкое место (пока — просто самая долгая задача из последнего снимка)
     if (last.bottleneckName && last.bottleneckDuration > 0) {
         bottleneckBlock.style.display = 'block';
         bottleneckName.textContent = last.bottleneckName;
