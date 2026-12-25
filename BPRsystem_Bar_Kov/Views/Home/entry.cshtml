@@ -43,8 +43,7 @@
                 <button type="submit" class="btn-submit">Войти</button>
             </form>
 
-            <div class="register-link">
-                Нет аккаунта? <a href="#" onclick="toggleView('register'); return false;">Зарегистрироваться</a>
+            <div class="register-link"> Нет аккаунта? <a href="#" onclick="toggleView('register'); return false;"> Зарегистрироваться</a>
             </div>
         </div>
 
@@ -54,8 +53,8 @@
             
             <!-- Переключатель Юр. лицо / Физ. лицо -->
             <div class="register-tabs">
-                <button type="button" class="tab-btn active" onclick="switchForm('legal', this)">Юридическое лицо</button>
-                <button type="button" class="tab-btn" onclick="switchForm('individual', this)">Физическое лицо</button>
+                <button type="button" class="tab-btn active" data-form="legal">Юридическое лицо</button>
+                <button type="button" class="tab-btn" data-form="individual">Физическое лицо</button>
             </div>
 
             <!-- Форма для Юридического лица -->
@@ -111,6 +110,7 @@
     </div>
 
     <script>
+
         // Функция переключения между Входом и Регистрацией
         function toggleView(view) {
             const loginView = document.getElementById('login-view');
