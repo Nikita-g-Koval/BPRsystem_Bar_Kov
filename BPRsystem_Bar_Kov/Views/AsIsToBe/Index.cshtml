@@ -1,93 +1,774 @@
-﻿@{
-    ViewData["Title"] = "Анализ и реинжиниринг";
+﻿﻿@{
+ViewData["Title"] = "Анализ и реинжиниринг";
 }
+<!-- ШАПКА -->
+<div class="editor-header">
+    <div class="editor-toolbar">
+        <span class="toolbar-title">Анализ и реинжиниринг</span>
 
-<div class="analytics-page">
-    <h2 class="mb-4">Анализ и реинжиниринг</h2>
-
-    <!-- Выбор схемы -->
-    <div class="analytics-toolbar mb-3">
-        <select id="diagram-select-metrics" class="form-select" style="width: 350px;">
-            <option value="">-- Выберите схему --</option>
-        </select>
-    </div>
-
-    <!-- KPI-карточки -->
-    <div class="kpi-cards mb-4" id="kpi-cards" style="display:none;">
-        <div class="kpi-card">
-            <div class="kpi-label">Длительность цикла</div>
-            <div class="kpi-value"><span id="kpi-duration">0</span> мин.</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Стоимость</div>
-            <div class="kpi-value"><span id="kpi-cost">0</span> руб.</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Количество задач</div>
-            <div class="kpi-value"><span id="kpi-tasks">0</span></div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Изменение (последнее)</div>
-            <div class="kpi-value" id="kpi-delta">—</div>
-        </div>
-    </div>
-
-    <!-- График истории метрик -->
-    <div class="analytics-section mb-4">
-        <h4>История метрик</h4>
-        <div id="chart-block" style="display:none; max-width: 1000px;">
-            <canvas id="metrics-chart" height="110"></canvas>
-        </div>
-        <div id="no-data-msg" class="text-muted" style="display:none;">
-            Для этой схемы ещё нет сохранённых снимков метрик.
-        </div>
-    </div>
-
-    <!-- Сравнение As-Is vs To-Be -->
-    <div class="analytics-section mb-4">
-        <h4>Сравнение As-Is vs To-Be</h4>
-
-        <!-- Выбор семьи (процесса) -->
-        <div class="d-flex gap-2 mb-3">
-            <select id="family-select" class="form-select" style="width: 400px;">
-                <option value="">-- Выберите процесс --</option>
-            </select>
+        <!-- Открыть схему -->
+        <div class="editor-dropdown">
+            <button id="metrics-open-menu-btn" class="toolbar-btn" type="button"> Открыть схему <span class="toolbar-caret">▾</span> </button>
+            <div id="metrics-open-menu" class="editor-dropdown-menu editor-dropdown-menu-wide" hidden>
+                <div class="dropdown-search-wrap">
+                    <input type="text" id="metrics-open-search" class="dropdown-search"
+                           placeholder="Поиск по названию…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"> </div>
+                <div id="metrics-open-list" class="dropdown-list"> <p class="dropdown-empty">Загрузка списка…</p></div>
+            </div>
         </div>
 
-        <!-- Выбор версий -->
-        <div class="d-flex gap-2 mb-3">
-            <select id="from-select" class="form-select" style="width: 300px;">
-                <option value="">-- As-Is (было) --</option>
-            </select>
-            <select id="to-select" class="form-select" style="width: 300px;">
-                <option value="">-- To-Be (стало) --</option>
-            </select>
-            <button id="compare-btn" class="btn btn-primary">Сравнить</button>
+        <!-- Открыть версию -->
+        <div class="editor-dropdown">
+            <button id="metrics-versions-menu-btn" class="toolbar-btn" type="button" disabled> Открыть версию <span class="toolbar-caret">▾</span> </button>
+            <div id="metrics-versions-menu" class="editor-dropdown-menu editor-dropdown-menu-wide" hidden>
+                <div class="dropdown-search-wrap">
+                    <input type="text" id="metrics-versions-search" class="dropdown-search"
+                           placeholder="Поиск по версии…"
+                           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div>
+                <div id="metrics-versions-list" class="dropdown-list"> <p class="dropdown-empty">Выберите схему</p> </div>
+            </div>
         </div>
 
-        <div id="compare-result" style="display:none;">
-            <table class="table table-bordered" style="max-width: 700px;">
-                <thead>
-                    <tr>
-                        <th>Метрика</th>
-                        <th>As-Is (было)</th>
-                        <th>To-Be (стало)</th>
-                        <th>Дельта</th>
-                    </tr>
-                </thead>
-                <tbody id="compare-tbody"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Узкое место -->
-    <div class="analytics-section mb-4" id="bottleneck-block" style="display:none;">
-        <h4>Узкое место</h4>
-        <div class="bottleneck-card">
-            <strong id="bottleneck-name">—</strong> — <span id="bottleneck-duration">0</span> мин.
+        <!-- Подпись выбранной схемы  -->
+        <div class="current-diagram-info" id="current-diagram-info" hidden>
+            <span class="current-diagram-info-label">Вы открыли схему:</span>
+            <strong id="current-diagram-name">—</strong> <span id="current-diagram-version" class="current-diagram-version"></span>
         </div>
     </div>
 </div>
+
+<div class="analytics-page">
+    <!-- Скрытый select -->
+    <select id="diagram-select-metrics" style="display:none;"> <option value="">-- Выберите схему --</option> </select>
+    <div class="analytics-columns">
+        <!-- ЛЕВАЯ КОЛОНКА -->
+        <div class="analytics-col-left">
+            <!-- KPI-карточки -->
+            <div class="kpi-cards mb-4" id="kpi-cards" style="display:none;">
+                <div class="kpi-card">
+                    <div class="kpi-label">Длительность цикла</div>
+                    <div class="kpi-value"><span id="kpi-duration">0</span> мин.</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Стоимость</div>
+                    <div class="kpi-value"><span id="kpi-cost">0</span> руб.</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Количество задач</div>
+                    <div class="kpi-value"><span id="kpi-tasks">0</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Изменение (последнее)</div>
+                    <div class="kpi-value" id="kpi-delta">—</div>
+                </div>
+            </div>
+            <!-- График истории метрик -->
+            <div class="analytics-section mb-4">
+                <h4>История метрик</h4>
+                <div id="chart-block" style="display:none; max-width: 100%;"><canvas id="metrics-chart" height="110"></canvas></div>
+                <div id="no-data-msg" class="text-muted" style="display:none;"> Для этой схемы ещё нет сохранённых снимков метрик. </div>
+            </div>
+            <!-- Узкие места -->
+            <div class="analytics-section mb-4" id="bottleneck-block" style="display:none;">
+                <div class="bottlenecks-card">
+                    <div class="bottlenecks-head">
+                        <div class="bottlenecks-title"><span class="bottlenecks-icon">🚦</span> <span>Узкие места</span></div>
+                        <div class="bottlenecks-subtitle">Рейтинг по среднему ожиданию</div>
+                    </div>
+                    <div id="bottlenecks-list" class="bottlenecks-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА -->
+        <div class="analytics-col-right">
+            <div class="compare-card">
+                <h4 class="compare-title">Сравнение версий</h4>
+
+                <div class="compare-field">
+                    <label class="compare-label">Процесс</label>
+
+                    <!-- Собственный выпадающий список с подписью выбранного варианта -->
+                    <div class="editor-dropdown compare-process-dropdown">
+                        <button id="family-select-btn" class="compare-select compare-process-btn" type="button">
+                            <span id="family-select-label">-- Выберите процесс --</span>
+                            <span class="toolbar-caret">▾</span>
+                        </button>
+                        <div id="family-select-menu" class="editor-dropdown-menu editor-dropdown-menu-wide" hidden>
+                            <div class="dropdown-search-wrap">
+                                <input type="text" id="family-search" class="dropdown-search"
+                                       placeholder="Поиск процесса по названию…"
+                                       autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                            </div>
+                            <div id="family-select-list" class="dropdown-list">
+                                <p class="dropdown-empty">Загрузка списка…</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="compare-versions">
+                    <!-- As-Is -->
+                    <div class="compare-version-box compare-version-box--asis">
+                        <div class="compare-version-head">As-Is (было)</div>
+                        <select id="from-select" class="form-select compare-select">
+                            <option value="">-- As-Is (было) --</option>
+                        </select>
+                        <div class="compare-version-value">
+                            <span id="from-duration">—</span> мин.
+                        </div>
+                        <div class="compare-version-meta" id="from-meta">
+                            стоимость — руб., задач —
+                        </div>
+                    </div>
+
+                    <!-- Стрелка/обмен -->
+                    <button id="compare-swap-btn" class="compare-swap" type="button" title="Поменять местами" aria-label="Поменять As-Is и To-Be местами">⇄</button>
+
+                    <!-- To-Be -->
+                    <div class="compare-version-box compare-version-box--tobe">
+                        <div class="compare-version-head">To-Be (стало)</div>
+                        <select id="to-select" class="form-select compare-select">
+                            <option value="">-- To-Be (стало) --</option>
+                        </select>
+                        <div class="compare-version-value">
+                            <span id="to-duration">—</span> мин.
+                        </div>
+                        <div class="compare-version-meta" id="to-meta">
+                            стоимость — руб., задач —
+                        </div>
+                    </div>
+                </div>
+
+                <button id="compare-btn" class="btn btn-primary compare-btn">Сравнить</button>
+
+                <div id="compare-result" class="compare-result" style="display:none;">
+                    <table class="compare-table">
+                        <thead>
+                            <tr>
+                                <th>Метрика</th>
+                                <th id="compare-th-from">V1</th>
+                                <th id="compare-th-to">V2</th>
+                                <th>Дельта</th>
+                            </tr>
+                        </thead>
+                        <tbody id="compare-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* ВЕРХНЕЕ МЕНЮ */
+    .editor-header {
+        max-width: 1100px;
+        width: 100%;
+        margin: 12px 0 20px 0;
+        box-sizing: border-box;
+    }
+
+    .editor-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 20px;
+        box-sizing: border-box;
+        min-height: 48px;
+        flex-wrap: wrap;
+        max-width: 1100px;
+        width: 100%;
+        margin: 0;
+    }
+
+    .toolbar-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1f2937;
+        margin-right: 12px;
+        white-space: nowrap;
+    }
+
+    .toolbar-caret {
+        font-size: 10px;
+        margin-left: 4px;
+        color: #6b7280;
+    }
+
+    .editor-dropdown-menu-wide {
+        min-width: 320px;
+    }
+
+    .dropdown-search-wrap {
+        padding: 8px;
+        border-bottom: 1px solid #eef0f3;
+    }
+
+    .dropdown-search {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #1f2937;
+        box-sizing: border-box;
+    }
+
+        .dropdown-search:focus {
+            outline: none;
+            border-color: #2874A6;
+            box-shadow: 0 0 0 2px rgba(40, 116, 166, 0.15);
+        }
+
+    .dropdown-list {
+        max-height: 320px;
+        overflow-y: auto;
+        padding: 4px;
+    }
+
+    .dropdown-diagram-item {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        text-align: left;
+        padding: 8px 10px;
+        border: none;
+        background: transparent;
+        border-radius: 8px;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+
+        .dropdown-diagram-item:hover {
+            background: #f3f4f6;
+        }
+
+        .dropdown-diagram-item.is-active {
+            background: rgba(40, 116, 166, 0.10);
+        }
+
+    .dropdown-diagram-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: #1f2937;
+    }
+
+    .dropdown-diagram-meta {
+        font-size: 12px;
+        color: #6b7280;
+        margin-top: 2px;
+    }
+
+    .dropdown-empty {
+        padding: 12px;
+        font-size: 13px;
+        color: #6b7280;
+        text-align: center;
+        margin: 0;
+    }
+
+    /* ДЛЯ НАЗВАНИЯ ВЫБРАННОЙ СХЕМЫ */
+    .current-diagram-info {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #4b5563;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 20px;
+        box-sizing: border-box;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+        .current-diagram-info strong {
+            color: #1f2937;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+    .current-diagram-version {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 8px;
+        background: rgba(40, 116, 166, 0.10);
+        color: #2874A6;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    /* АНАЛИТИКА */
+    .analytics-page {
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Две колонки: левая гибкая, правая фиксированная */
+    .analytics-columns {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 24px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .analytics-col-left {
+        flex: 1 1 0;
+        max-width: 1100px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .analytics-col-right {
+        flex: 0 0 620px;
+        width: 620px;
+        min-width: 620px;
+        max-width: 620px;
+    }
+
+        .analytics-col-right .form-select,
+        .analytics-col-right .table {
+            max-width: 100%;
+        }
+
+        .analytics-col-right .d-flex {
+            flex-wrap: wrap;
+        }
+
+    /* ----- Стили карточек KPI ----- */
+    .kpi-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 15px;
+        margin-top: 0;
+        margin-bottom: 16px;
+    }
+
+    .kpi-card {
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 15px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .kpi-label {
+        font-size: 13px;
+        color: #6c757d;
+        margin-bottom: 6px;
+    }
+
+    .kpi-value {
+        font-size: 22px;
+        font-weight: 600;
+        color: #212529;
+    }
+
+    .bottleneck-card {
+        background: #fff3cd;
+        border: 1px solid #ffe69c;
+        border-radius: 8px;
+        padding: 15px 20px;
+        font-size: 16px;
+        color: #664d03;
+    }
+
+    /* На узких экранах — одна колонка */
+    @@media (max-width: 1200px) {
+        .analytics-columns {
+            flex-wrap: wrap;
+        }
+
+        .analytics-col-left,
+        .analytics-col-right {
+            flex: 1 1 100%;
+            max-width: 100%;
+            width: 100%;
+            min-width: 0;
+        }
+    }
+
+    /* СРАВНЕНИЕ ВЕРСИЙ */
+    .compare-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        box-sizing: border-box;
+    }
+
+    .compare-title {
+        margin: 0 0 16px 0;
+        font-size: 18px;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .compare-field {
+        margin-bottom: 16px;
+    }
+
+    .compare-label {
+        display: block;
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 6px;
+    }
+
+    .compare-select {
+        width: 100%;
+        height: 42px;
+        padding: 0 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 14px;
+        color: #111827;
+        box-sizing: border-box;
+    }
+
+        .compare-select:focus {
+            outline: none;
+            border-color: #2874A6;
+            box-shadow: 0 0 0 2px rgba(40, 116, 166, 0.15);
+        }
+
+    /* ВЫБОР ПРОЦЕССА */
+    .compare-process-dropdown {
+        position: relative;
+        width: 100%;
+    }
+
+    .compare-process-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        cursor: pointer;
+        text-align: left;
+    }
+
+        .compare-process-btn .toolbar-caret {
+            margin-left: 8px;
+        }
+
+    .compare-process-dropdown .editor-dropdown-menu {
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+    }
+
+    /* Две колонки As-Is / To-Be + стрелка */
+    .compare-versions {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .compare-version-box {
+        flex: 1 1 0;
+        min-width: 0;
+        border-radius: 10px;
+        padding: 12px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .compare-version-box--asis {
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+    }
+
+    .compare-version-box--tobe {
+        background: #e8f5e9;
+        border: 1px solid #c8e6c9;
+    }
+
+    .compare-version-head {
+        font-size: 13px;
+        font-weight: 600;
+        color: #374151;
+    }
+
+    .compare-version-box--tobe .compare-version-head {
+        color: #2e7d32;
+    }
+
+    .compare-version-value {
+        font-size: 22px;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.1;
+    }
+
+    .compare-version-meta {
+        font-size: 12px;
+        color: #6b7280;
+    }
+
+    .compare-swap {
+        align-self: center;
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        border-radius: 50%;
+        background: #fff;
+        border: 1px solid #d1d5db;
+        color: #2874A6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: 700;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Кнопка "Сравнить" */
+    .compare-btn {
+        width: 100%;
+        height: 42px;
+        border-radius: 8px;
+        border: none;
+        background: #2874A6;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-bottom: 16px;
+    }
+
+        .compare-btn:hover {
+            background: #1f5f8a;
+        }
+
+    /* Таблица результата */
+    .compare-result {
+        overflow-x: auto;
+    }
+
+    .compare-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+        .compare-table th,
+        .compare-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: right;
+        }
+
+            .compare-table th:first-child,
+            .compare-table td:first-child {
+                text-align: left;
+            }
+
+        .compare-table thead th {
+            background: #f3f4f6;
+            color: #374151;
+            font-weight: 600;
+            border-bottom: 1px solid #d1d5db;
+        }
+
+        .compare-table tbody td {
+            color: #111827;
+        }
+
+        .compare-table .delta-negative {
+            color: #16a34a;
+            font-weight: 600;
+        }
+
+        .compare-table .delta-positive {
+            color: #dc2626;
+            font-weight: 600;
+        }
+
+    .compare-search-wrap {
+        margin-bottom: 8px;
+    }
+
+    .compare-search {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 14px;
+        color: #111827;
+        box-sizing: border-box;
+    }
+
+        .compare-search:focus {
+            outline: none;
+            border-color: #2874A6;
+            box-shadow: 0 0 0 2px rgba(40, 116, 166, 0.15);
+        }
+    /* УЗКИЕ МЕСТА */
+    .bottlenecks-card {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 16px 18px;
+        box-sizing: border-box;
+    }
+
+    .bottlenecks-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #eef0f3;
+        margin-bottom: 4px;
+    }
+
+    .bottlenecks-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    .bottlenecks-icon {
+        font-size: 14px;
+    }
+
+    .bottlenecks-subtitle {
+        font-size: 12px;
+        color: #9ca3af;
+    }
+
+    .bottlenecks-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .bottleneck-item {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 0;
+        border-bottom: 1px solid #f3f4f6;
+    }
+
+        .bottleneck-item:last-child {
+            border-bottom: none;
+        }
+
+    .bottleneck-index {
+        width: 22px;
+        min-width: 22px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #9ca3af;
+        text-align: center;
+    }
+
+    .bottleneck-main {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .bottleneck-name-line {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .bottleneck-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .bottleneck-dept {
+        font-size: 12px;
+        color: #9ca3af;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .bottleneck-reason {
+        font-size: 12px;
+        color: #9ca3af;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .bottleneck-bar-wrap {
+        margin-top: 6px;
+        height: 5px;
+        background: #f3f4f6;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .bottleneck-bar {
+        height: 100%;
+        border-radius: 999px;
+        background: #2874A6;
+    }
+
+    .bottleneck-bar--high {
+        background: #b91c1c;
+    }
+
+    .bottleneck-bar--mid {
+        background: #c27c0e;
+    }
+
+    .bottleneck-bar--low {
+        background: #2f855a;
+    }
+
+    .bottleneck-value {
+        width: 64px;
+        min-width: 64px;
+        text-align: right;
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+        white-space: nowrap;
+    }
+
+    .bottleneck-value--high {
+        color: #b91c1c;
+    }
+
+    .bottleneck-value--mid {
+        color: #b45309;
+    }
+
+    .bottleneck-value--low {
+        color: #2f855a;
+    }
+</style>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
