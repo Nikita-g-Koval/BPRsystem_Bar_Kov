@@ -32,7 +32,8 @@
     </label>
     <!-- Открыть -->
     <div class="editor-dropdown">
-        <button id="open-menu-btn" class="toolbar-btn" type="button"> Открыть <span class="toolbar-caret">▾</span>
+        <button id="open-menu-btn" class="toolbar-btn" type="button">
+            Открыть <span class="toolbar-caret">▾</span>
         </button>
         <div id="open-menu" class="editor-dropdown-menu editor-dropdown-menu-wide" hidden>
             <div class="dropdown-search-wrap">
@@ -118,15 +119,15 @@
 <script src="~/dist/assets/bpmn-init.js" type="module"></script>
 
 <style>
-        /* ОБЩИЙ МАКЕТ РЕДАКТОРА */
-        .bpmn-editor-layout {
-            position: relative;
-            display: flex;
-            width: 100%;
-            height: calc(100vh - 80px);
-            overflow: hidden;
-            box-sizing: border-box;
-        }
+    /* ОБЩИЙ МАКЕТ РЕДАКТОРА */
+    .bpmn-editor-layout {
+        position: relative;
+        display: flex;
+        width: 100%;
+        height: calc(100vh - 80px);
+        overflow: hidden;
+        box-sizing: border-box;
+    }
 
         #bpmn-container {
             position: relative;
@@ -136,7 +137,7 @@
             box-sizing: border-box;
         }
 
-        /*ПАНЕЛЬ СВОЙСТВ*/
+    /*ПАНЕЛЬ СВОЙСТВ*/
 
     .bpmn-properties-panel {
         position: absolute;
@@ -157,126 +158,126 @@
         transition: transform 0.2s ease, opacity 0.2s ease;
     }
 
-            .bpmn-properties-panel.is-closed {
-                transform: translateX(100%);
-                opacity: 0;
-                pointer-events: none;
-            }
-
-        .bpmn-properties-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px 16px 12px;
-            border-bottom: 1px solid #eef0f3;
-            flex-shrink: 0;
+        .bpmn-properties-panel.is-closed {
+            transform: translateX(100%);
+            opacity: 0;
+            pointer-events: none;
         }
 
-            .bpmn-properties-header h4 {
-                margin: 0;
-                font-size: 15px;
-                font-weight: 600;
-                color: #1f2937;
-            }
+    .bpmn-properties-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 16px 12px;
+        border-bottom: 1px solid #eef0f3;
+        flex-shrink: 0;
+    }
 
-        .bpmn-properties-close {
-            width: 28px;
-            height: 28px;
-            border: none;
-            background: transparent;
-            border-radius: 6px;
-            font-size: 20px;
-            line-height: 1;
+        .bpmn-properties-header h4 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+    .bpmn-properties-close {
+        width: 28px;
+        height: 28px;
+        border: none;
+        background: transparent;
+        border-radius: 6px;
+        font-size: 20px;
+        line-height: 1;
+        color: #6b7280;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .bpmn-properties-close:hover {
+            background: #f3f4f6;
+            color: #111827;
+        }
+
+    .bpmn-properties-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        box-sizing: border-box;
+    }
+
+    /* ---------- Поля панели свойств ---------- */
+
+    .bpr-field {
+        margin-bottom: 14px;
+    }
+
+        .bpr-field label {
+            display: block;
+            font-size: 12px;
             color: #6b7280;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            font-weight: 500;
+            margin-bottom: 6px;
         }
 
-            .bpmn-properties-close:hover {
-                background: #f3f4f6;
-                color: #111827;
-            }
-
-        .bpmn-properties-content {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px;
+        .bpr-field input,
+        .bpr-field select {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #1f2937;
+            background: #fff;
             box-sizing: border-box;
         }
 
-        /* ---------- Поля панели свойств ---------- */
+            .bpr-field input:focus,
+            .bpr-field select:focus {
+                outline: none;
+                border-color: #2874A6;
+                box-shadow: 0 0 0 2px rgba(40, 116, 166, 0.15);
+            }
 
-        .bpr-field {
-            margin-bottom: 14px;
+    .bpr-gateway-alert {
+        background: #FDEBD0;
+        border: 1px solid #E67E22;
+        border-radius: 6px;
+        padding: 10px 12px;
+        margin-bottom: 14px;
+        font-size: 13px;
+        color: #A04000;
+        line-height: 1.5;
+    }
+
+    .checkbox-field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+
+        .checkbox-field input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin: 0;
+            cursor: pointer;
+            accent-color: #07c;
         }
 
-            .bpr-field label {
-                display: block;
-                font-size: 12px;
-                color: #6b7280;
-                font-weight: 500;
-                margin-bottom: 6px;
-            }
-
-            .bpr-field input,
-            .bpr-field select {
-                width: 100%;
-                padding: 9px 10px;
-                border: 1px solid #d1d5db;
-                border-radius: 8px;
-                font-size: 13px;
-                color: #1f2937;
-                background: #fff;
-                box-sizing: border-box;
-            }
-
-                .bpr-field input:focus,
-                .bpr-field select:focus {
-                    outline: none;
-                    border-color: #2874A6;
-                    box-shadow: 0 0 0 2px rgba(40, 116, 166, 0.15);
-                }
-
-        .bpr-gateway-alert {
-            background: #FDEBD0;
-            border: 1px solid #E67E22;
-            border-radius: 6px;
-            padding: 10px 12px;
-            margin-bottom: 14px;
+        .checkbox-field label {
+            margin: 0;
+            font-weight: normal;
             font-size: 13px;
-            color: #A04000;
-            line-height: 1.5;
+            cursor: pointer;
         }
 
-        .checkbox-field {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
+    .bjs-drilldown {
+        display: none !important;
+    }
 
-            .checkbox-field input[type="checkbox"] {
-                width: 16px;
-                height: 16px;
-                margin: 0;
-                cursor: pointer;
-                accent-color: #07c;
-            }
-
-            .checkbox-field label {
-                margin: 0;
-                font-weight: normal;
-                font-size: 13px;
-                cursor: pointer;
-            }
-
-        .bjs-drilldown {
-            display: none !important;
-        }
-
-        /*САЙДБАР ПАЛИТРЫ */
+    /*САЙДБАР ПАЛИТРЫ */
 
         .custom-bpmn-sidebar {
             display: flex;
@@ -305,292 +306,150 @@
 
         }
 
-        .custom-tool-btn {
-            width: 32px;
-            height: 32px;
-            border: none;
-            background: transparent;
-            border-radius: 4px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            color: #333;
-        }
-
-            .custom-tool-btn:hover {
-                background: #eef3ff;
-            }
-
-        .custom-sidebar-groups {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            padding: 10px 12px;
-            gap: 14px;
-            overflow-y: auto;
-        }
-
-        .custom-group-title {
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #818798;
-            margin-bottom: 6px;
-        }
-
-        .custom-group-minus {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            line-height: 12px;
-            text-align: center;
-            border: 1px solid #818798;
-            border-radius: 3px;
-            font-size: 11px;
-            margin-right: 4px;
-            color: #818798;
-        }
-
-        .custom-group-entries {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .custom-entry {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            padding: 5px 6px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 13px;
-            color: #333;
-            user-select: none;
-        }
-
-            .custom-entry:hover {
-                background: #f2f6ff;
-            }
-
-        .custom-entry-icon {
-            width: 24px;
-            height: 20px;
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid #d0d7de;
-            border-radius: 3px;
-            background: #fff;
-            font-size: 14px;
-        }
-
-        .custom-entry-label {
-            font-size: 13px;
-            color: #333;
-            white-space: normal;
-            line-height: 1.25;
-            overflow: visible;
-            text-overflow: clip;
-        }
-
-        /* КАРТОЧКА ЭЛЕМЕНТА И СЕГМЕНТЫ В ПАНЕЛИ СВОЙСТВ */
-
-        .bpr-element-card {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-            background: #fafbfc;
-            margin-bottom: 18px;
-        }
-
-        .bpr-element-card-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 8px;
-            background: #eef3ff;
-            border: 1px solid #dbe4ff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            color: #2874A6;
-            flex-shrink: 0;
-        }
-
-        .bpr-element-card-info {
-            min-width: 0;
-        }
-
-        .bpr-element-card-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: #1f2937;
-            margin: 0 0 3px;
-        }
-
-        /* ВЕРХНЕЕ МЕНЮ РЕДАКТОРА */
-
-        .editor-toolbar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 15px;
-            padding: 6px 10px;
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-            flex-wrap: wrap;
-        }
-
-    /* ---------- Кнопки ---------- */
-
-    .toolbar-btn {
-        display: inline-flex;
+    .custom-tool-btn {
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        border-radius: 4px;
+        cursor: pointer;
+        display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        height: 34px;
-        padding: 0 14px;
-        border: 1px solid #2874A6;
-        border-radius: 8px;
-        background: #fff;
-        color: #2874A6;
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1;
-        cursor: pointer;
-        white-space: nowrap;
-        vertical-align: middle;
-        box-sizing: border-box;
-        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        font-size: 18px;
+        color: #333;
     }
 
-        .toolbar-btn:hover {
+        .custom-tool-btn:hover {
             background: #eef3ff;
-            border-color: #2874A6;
-            color: #2874A6;
         }
 
-        .toolbar-btn:active {
-            transform: translateY(1px);
-        }
-
-        .toolbar-btn .toolbar-caret {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            line-height: 1;
-            opacity: 0.8;
-            margin-left: -2px;
-        }
-
-
-    /* ---------- Выпадающее меню ---------- */
-
-    .editor-dropdown {
-        position: relative;
-    }
-
-    .editor-dropdown-menu {
-        position: absolute;
-        top: calc(100% + 4px);
-        left: 0;
-        min-width: 240px;
-        padding: 4px;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-        z-index: 200;
-    }
-
-        .editor-dropdown-menu[hidden] {
-            display: none;
-        }
-
-    .editor-dropdown-menu-wide {
-        min-width: 340px;
-        max-width: 420px;
-        max-height: 360px;
+    .custom-sidebar-groups {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 10px 12px;
+        gap: 14px;
         overflow-y: auto;
     }
 
-    .dropdown-item {
+    .custom-group-title {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #818798;
+        margin-bottom: 6px;
+    }
+
+    .custom-group-minus {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        line-height: 12px;
+        text-align: center;
+        border: 1px solid #818798;
+        border-radius: 3px;
+        font-size: 11px;
+        margin-right: 4px;
+        color: #818798;
+    }
+
+    .custom-group-entries {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .custom-entry {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 5px 6px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        color: #333;
+        user-select: none;
+    }
+
+        .custom-entry:hover {
+            background: #f2f6ff;
+        }
+
+    .custom-entry-icon {
+        width: 24px;
+        height: 20px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #d0d7de;
+        border-radius: 3px;
+        background: #fff;
+        font-size: 14px;
+    }
+
+    .custom-entry-label {
+        font-size: 13px;
+        color: #333;
+        white-space: normal;
+        line-height: 1.25;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    /* КАРТОЧКА ЭЛЕМЕНТА И СЕГМЕНТЫ В ПАНЕЛИ СВОЙСТВ */
+
+    .bpr-element-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fafbfc;
+        margin-bottom: 18px;
+    }
+
+    .bpr-element-card-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: #eef3ff;
+        border: 1px solid #dbe4ff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        color: #2874A6;
+        flex-shrink: 0;
+    }
+
+    .bpr-element-card-info {
+        min-width: 0;
+    }
+
+    .bpr-element-card-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1f2937;
+        margin: 0 0 3px;
+    }
+
+    /* ВЕРХНЕЕ МЕНЮ РЕДАКТОРА */
+
+    .editor-toolbar {
         display: flex;
         align-items: center;
         gap: 8px;
-        width: 100%;
-        padding: 8px 10px;
-        border: none;
-        border-radius: 7px;
-        background: transparent;
-        color: #374151;
-        font-size: 13px;
-        text-align: left;
-        cursor: pointer;
-    }
-
-        .dropdown-item:hover {
-            background: #eef3ff;
-            color: #2874A6;
-        }
-
-    /* ---------- Список схем в меню "Открыть" ---------- */
-
-    .dropdown-list {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .dropdown-empty {
-        margin: 0;
-        padding: 10px;
-        font-size: 13px;
-        color: #818798;
-    }
-
-    .dropdown-diagram-item {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        width: 100%;
-        padding: 8px 10px;
-        border: none;
-        border-radius: 7px;
-        background: transparent;
-        text-align: left;
-        cursor: pointer;
-    }
-
-        .dropdown-diagram-item:hover {
-            background: #eef3ff;
-        }
-
-        .dropdown-diagram-item.is-active {
-            background: #eef3ff;
-            box-shadow: inset 2px 0 0 #2874A6;
-        }
-
-    .dropdown-diagram-name {
-        font-size: 13px;
-        color: #374151;
-        font-weight: 500;
-    }
-
-    .dropdown-diagram-meta {
-        font-size: 11px;
-        color: #818798;
+        margin-bottom: 15px;
+        padding: 6px 10px;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        flex-wrap: wrap;
     }
 
     /* ---------- Поле имени ---------- */
@@ -744,8 +603,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        overflow: hidden; 
-        color: #6b7280; 
+        overflow: hidden;
+        color: #6b7280;
         background: #f3f4f6;
         border: 1px solid #e5e7eb;
         box-sizing: border-box;

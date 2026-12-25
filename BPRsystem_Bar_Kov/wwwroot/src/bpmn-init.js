@@ -97,9 +97,11 @@ function calculateDiagramMetrics() {
     let totalDuration = 0;
     let totalCost = 0;
     let taskCount = 0;
+    let maxDuration = 0;
+    let bottleneckName = null;
 
     elementRegistry.forEach(element => {
-        // Пропускаем стрелки, корневые элементы и лейблы
+        // Пропуск стрелок, корневых элементов и лейблов
         if (!element.businessObject) return;
 
         const bo = element.businessObject;
@@ -113,7 +115,13 @@ function calculateDiagramMetrics() {
             const cost = parseFloat(bo.cost);
 
             // !isNaN чтобы узнать, если пользователь передал строку, которую не получилось перевести в число
-            if (!isNaN(duration)) totalDuration += duration;
+            if (!isNaN(duration)) {
+                totalDuration += duration;
+                if (duration > maxDuration) {
+                    maxDuration = duration;
+                    bottleneckName = bo.name || element.id;
+                }
+            }
             if (!isNaN(cost)) totalCost += cost;
         }
     });
@@ -122,6 +130,8 @@ function calculateDiagramMetrics() {
         totalDuration,
         totalCost,
         taskCount,
+        bottleneckName: bottleneckName || "—",
+        bottleneckDuration: maxDuration,
         elementCount: elementRegistry.getAll().length
     };
 }
@@ -1319,44 +1329,57 @@ if (updateBtn) {
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
 
-        let name = diagramNameInput?.value.trim();
-        if (!name) {
-            alert("Введите название схемы");
-            return;
-        }
+            let name = diagramNameInput?.value.trim();
+            if (!name) {
+                alert("Введите название схемы");
+                return;
+            }
 
-        if (!isDiagramSelected()) {
-            alert("Сначала выберите схему для обновления из списка.");
-            return;
-        }
+            if (!isDiagramSelected()) {
+                alert("Сначала выберите схему для обновления из списка.");
+                return;
+            }
 
-        const selectedId = diagramSelect.value; // Теперь безопасно берем значение
+            const selectedId = diagramSelect.value;
 
-        const data = { name: name, xml: xml };
+            // Расчёт метрик
+            const metrics = calculateDiagramMetrics();
 
-        const response = await fetch(`/api/process/${selectedId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
+            // Данные для передачи в fetch
+            const data = {
+                name: name,
+                xml: xml,
+                totalDuration: metrics.totalDuration,
+                totalCost: metrics.totalCost,
+                taskCount: metrics.taskCount,
+                bottleneckName: metrics.bottleneckName,
+                bottleneckDuration: metrics.bottleneckDuration
+            };
 
-        if (response.ok) {
-            const result = await response.json();
-            await captureXmlSnapshot();
-            alert(`Успех! Схема сохранена с ID: ${result.id}`);
-            await loadDiagramList();
-            console.log("Ответ сервера:", result);
-        } else {
+            const response = await fetch(`/api/process/${selectedId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                await captureXmlSnapshot();
+                alert(`Успех! Схема сохранена с ID: ${result.id}`);
+                await loadDiagramList();
+                console.log("Ответ сервера:", result);
+            } else {
             const errorText = await response.text();
             alert("Ошибка при сохранении: " + errorText);
+            }
+        } catch (err) {
+            console.error('Ошибка при отправке:', err);
+            alert("Произошла ошибка при отправке схемы.");
         }
-    } catch (err) {
-        console.error('Ошибка при отправке:', err);
-        alert("Произошла ошибка при отправке схемы.");
-    }
 });
 }
 
+// Обработчик кнопки "Сохранить как новую версию"
 if (saveVersionBtn) {
     saveVersionBtn.addEventListener('click', async () => {
         // Валидация схемы
@@ -1373,14 +1396,22 @@ if (saveVersionBtn) {
 
         const selectedId = diagramSelect.value;
 
+
         try {
             const { xml } = await bpmnModeler.saveXML({ format: true });
             const name = diagramNameInput?.value.trim() || "Без названия";
+            // Расчёт метрик
+            const metrics = calculateDiagramMetrics();
 
             const data = {
                 name: name,
                 xml: xml,
-                parentId: selectedId // <--- Ссылаемся на текущую версию(родителя)
+                parentId: selectedId, // <--- Ссылка на текущую версию(родителя)
+                totalDuration: metrics.totalDuration,
+                totalCost: metrics.totalCost,
+                taskCount: metrics.taskCount,
+                bottleneckName: metrics.bottleneckName,
+                bottleneckDuration: metrics.bottleneckDuration
             };
 
             const response = await fetch('/api/process/save', {
@@ -1592,11 +1623,24 @@ if (saveVersionBtn) {
 
             try {
                 const { xml } = await window.bpmnModeler.saveXML({ format: true });
+                // Расчёт метрик
+                const metrics = calculateDiagramMetrics();
+
+                // Данные для передачи в fetch
+                const data = {
+                    name: name,
+                    xml: xml,
+                    totalDuration: metrics.totalDuration,
+                    totalCost: metrics.totalCost,
+                    taskCount: metrics.taskCount,
+                    bottleneckName: metrics.bottleneckName,
+                    bottleneckDuration: metrics.bottleneckDuration
+                };
 
                 const response = await fetch('/api/process/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, xml })
+                    body: JSON.stringify(data)
                 });
 
                 if (!response.ok) {
@@ -1658,6 +1702,7 @@ if (saveVersionBtn) {
     updateToolbarState();
 })();
 
+// Запуск АВТОСОХРАНЕНИЯ
 async function runAutoSave() {
     if (!currentDiagramId || isAutoSaving || !pendingAutoSave) return;
 
@@ -1666,11 +1711,24 @@ async function runAutoSave() {
     try {
         const { xml } = await bpmnModeler.saveXML({ format: true });
         const name = diagramNameInput?.value.trim() || 'Без названия';
+        // Расчёт метрик
+        const metrics = calculateDiagramMetrics();
+
+        // Данные для передачи в fetch
+        const data = {
+            name: name,
+            xml: xml,
+            totalDuration: metrics.totalDuration,
+            totalCost: metrics.totalCost,
+            taskCount: metrics.taskCount,
+            bottleneckName: metrics.bottleneckName,
+            bottleneckDuration: metrics.bottleneckDuration
+        };
 
         const response = await fetch(`/api/process/${currentDiagramId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, xml })
+            body: JSON.stringify(data)
         });
 
         if (!response.ok) throw new Error(await response.text());

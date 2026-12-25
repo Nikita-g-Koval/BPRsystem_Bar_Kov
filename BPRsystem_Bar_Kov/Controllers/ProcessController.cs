@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using BPRsystem_Bar_Kov.Data;
+﻿using BPRsystem_Bar_Kov.Data;
 using BPRsystem_Bar_Kov.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Xml.Linq;
+using BPRsystem_Bar_Kov.Helpers;
+using BPRsystem_Bar_Kov.Helpers.BPRsystem_Bar_Kov.Helpers;
 
 namespace BPRsystem_Bar_Kov.Controllers
 {
@@ -17,7 +20,7 @@ namespace BPRsystem_Bar_Kov.Controllers
             _context = context;
         }
 
-        // Метод сохранения диаграммы, передаётся только имя и xml
+        // Метод сохранения диаграммы
         [HttpPost("save")]
         public async Task<IActionResult> SaveDiagram([FromBody] SaveDiagramRequest request)
         {
@@ -26,7 +29,7 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             int newVersion = 1;
 
-            // Если это новая версия существующей схемы
+            // Если это новая версия существующей схемы (родитель был передан)
             if (request.ParentId is long parentId)
             {
                 var parent = await _context.ProcessModels.FindAsync(parentId);
@@ -43,7 +46,20 @@ namespace BPRsystem_Bar_Kov.Controllers
                 ParentId = request.ParentId,// Ссылка на родителя
             };
 
-            _context.ProcessModels.Add(process);
+            _context.ProcessModels.Add(process); // <-- Метрики только после
+            await _context.SaveChangesAsync(); // <-- сохранения процесса
+
+            // Снимок метрик - ВАЖЕН ПОРЯДОК: МЕТРИКИ ТОЛЬКО ПОСЛЕ СОХРАНЕНИЯ process в БД
+            var metric = new DiagramMetric
+            {
+                ProcessModelId = process.Id,
+                TotalDuration = request.TotalDuration,
+                TotalCost = request.TotalCost,
+                TaskCount = request.TaskCount,
+                BottleneckName = request.BottleneckName,
+                BottleneckDuration = request.BottleneckDuration
+            };
+            _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
 
             return Ok(new { Message = "Схема успешно сохранена!", Id = process.Id, Version = process.Version });
@@ -63,8 +79,21 @@ namespace BPRsystem_Bar_Kov.Controllers
             process.Name = request.Name ?? process.Name;
             process.BpmnXml = request.Xml;
 
-            // Сохраняем изменения в базе
+            // Сохранение изменений в базе
             _context.ProcessModels.Update(process);
+            await _context.SaveChangesAsync();
+
+            // Снимок метрик
+            var metric = new DiagramMetric
+            {
+                ProcessModelId = process.Id,
+                TotalDuration = request.TotalDuration,
+                TotalCost = request.TotalCost,
+                TaskCount = request.TaskCount,
+                BottleneckName = request.BottleneckName,
+                BottleneckDuration = request.BottleneckDuration
+            };
+            _context.DiagramMetrics.Add(metric);
             await _context.SaveChangesAsync();
 
             return Ok(new { Message = "Схема успешно обновлена!", Id = process.Id });
@@ -81,22 +110,9 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
 
-            //по ParentId до корня ветки
-            long FindRoot(long id)
-            {
-                var cur = id;
-                var guard = 0;
-                while (guard++ < 10_000)
-                {
-                    if (!parentLookup.TryGetValue(cur, out var p) || p == null) return cur;
-                    cur = p.Value;
-                }
-                return cur;
-            }
-
             // Группировка по корню
             var latestIds = all
-                .GroupBy(x => FindRoot(x.Id))
+                .GroupBy(x => DiagramTreeHelper.FindRoot(x.Id, parentLookup))
                 .Select(g => g
                     .OrderByDescending(x => x.Version)
                     .ThenByDescending(x => x.CreatedAt)
@@ -121,6 +137,41 @@ namespace BPRsystem_Bar_Kov.Controllers
                 .ToListAsync();
 
             return Ok(list);
+        }
+
+        // Возвращает список всех схем с группировкой по корню (корневой ID, массив версий)
+        [HttpGet("list-all")]
+        public async Task<IActionResult> GetAllVersions()
+        {
+            var all = await _context.ProcessModels
+                .Select(p => new { p.Id, p.ParentId, p.Name, p.Version, p.CreatedAt })
+                .ToListAsync();
+
+            var parentLookup = all.ToDictionary(x => x.Id, x => x.ParentId);
+
+            var groups = all
+                .GroupBy(x => DiagramTreeHelper.FindRoot(x.Id, parentLookup))
+                .Select(g => new
+                {
+                    RootId = g.Key,
+                    Name = g.OrderBy(x => x.Version).First().Name,
+                    Versions = g
+                        .OrderByDescending(x => x.Version)
+                        .ThenByDescending(x => x.CreatedAt)
+                        .Select(x => new
+                        {
+                            x.Id,
+                            x.Name,
+                            x.Version,
+                            x.CreatedAt,
+                            x.ParentId
+                        })
+                        .ToList()
+                })
+                .OrderBy(g => g.Name)
+                .ToList();
+
+            return Ok(groups);
         }
 
 
@@ -199,6 +250,71 @@ namespace BPRsystem_Bar_Kov.Controllers
             return Ok(versions);
         }
 
+        // Получение списка метрик по ID процесса
+        [HttpGet("{id}/metrics")]
+        public async Task<IActionResult> GetMetricsHistory(long id)
+        {
+            var history = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == id)
+                .OrderBy(m => m.RecordedAt)
+                .Select(m => new
+                {
+                    m.Id,
+                    m.TotalDuration,
+                    m.TotalCost,
+                    m.TaskCount,
+                    m.BottleneckName,
+                    m.BottleneckDuration,
+                    m.RecordedAt
+                })
+                .ToListAsync();
+
+            return Ok(history);
+        }
+
+        // Метод сравнения метрик двух схем, принимает id схемы "как есть" и id схемы "как будет"
+        [HttpGet("compare")]
+        public async Task<IActionResult> CompareDiagrams(long fromId, long toId)
+        {
+            var from = await _context.ProcessModels.FindAsync(fromId);
+            var to = await _context.ProcessModels.FindAsync(toId);
+
+            if (from == null || to == null)
+                return NotFound("Одна из схем не найдена");
+
+            // Получение последних снимков метрик
+            var fromMetric = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == fromId)
+                .OrderByDescending(m => m.RecordedAt)
+                .FirstOrDefaultAsync();
+
+            var toMetric = await _context.DiagramMetrics
+                .Where(m => m.ProcessModelId == toId)
+                .OrderByDescending(m => m.RecordedAt)
+                .FirstOrDefaultAsync();
+
+            // Если снимков нет — возвращаются нули
+            double fromDuration = fromMetric?.TotalDuration ?? 0;
+            double toDuration = toMetric?.TotalDuration ?? 0;
+            double fromCost = fromMetric?.TotalCost ?? 0;
+            double toCost = toMetric?.TotalCost ?? 0;
+            int fromTasks = fromMetric?.TaskCount ?? 0;
+            int toTasks = toMetric?.TaskCount ?? 0;
+
+            // Возвращает данные последней метрики для from и to + их дельта
+            return Ok(new
+            {
+                from = new { from.Id, from.Name, from.Version, Duration = fromDuration, Cost = fromCost, Tasks = fromTasks },
+                to = new { to.Id, to.Name, to.Version, Duration = toDuration, Cost = toCost, Tasks = toTasks },
+                delta = new
+                {
+                    DurationPercent = fromDuration > 0 ? Math.Round((toDuration - fromDuration) / fromDuration * 100, 1) : 0,
+                    CostPercent = fromCost > 0 ? Math.Round((toCost - fromCost) / fromCost * 100, 1) : 0,
+                    TasksPercent = fromTasks > 0 ? Math.Round((double)(toTasks - fromTasks) / fromTasks * 100, 1) : 0
+                }
+            });
+        }
+
         // Data Transfer Object class для данных с фронтенда
         public class SaveDiagramRequest
         {
@@ -207,6 +323,13 @@ namespace BPRsystem_Bar_Kov.Controllers
 
             // Если null - создается новая схема. Если есть ID - создается новая версия этой схемы.
             public long? ParentId { get; set; }
+
+            // Метрики
+            public double TotalDuration { get; set; }
+            public double TotalCost { get; set; }
+            public int TaskCount { get; set; }
+            public string? BottleneckName { get; set; }
+            public double BottleneckDuration { get; set; }
         }
 
 
