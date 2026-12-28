@@ -75,6 +75,12 @@ function applySearchFilter(container, query) {
     if (empty) empty.hidden = visible > 0;
 }
 
+//Форматирование данных (Узкие места)
+function formatDuration(min) {
+    if (min == null || isNaN(min)) return '—';
+    return min >= 1440 ? `${(min / 1440).toFixed(1)} дн.` : `${Math.round(min)} мин.`;
+}
+
 // ===== Загрузка списка схем в меню "Открыть схему" =====
 async function loadOpenMenuList() {
     if (!openList) return;
@@ -689,9 +695,13 @@ function renderBottlenecks(items) {
 
         const row = document.createElement('div');
         row.className = 'bottleneck-item';
+        const rawName = (item.name || '').trim();
+        const displayName = /^activity_/i.test(rawName)
+            ? 'Задача ' + rawName.replace(/^activity_/i, '')
+            : (rawName || 'Без названия');
 
-        row.innerHTML = `
-            <div class="bottleneck-index">${String(index + 1).padStart(2, '0')}</div>
+
+        row.innerHTML = ` <div class="bottleneck-index">${String(index + 1).padStart(2, '0')}</div>
             <div class="bottleneck-main">
                 <div class="bottleneck-name-line">
                     <span class="bottleneck-name">${item.name || '—'}</span>
@@ -702,8 +712,7 @@ function renderBottlenecks(items) {
                     <div class="bottleneck-bar bottleneck-bar--${level}" style="width:${pct}%"></div>
                 </div>
             </div>
-            <div class="bottleneck-value bottleneck-value--${level}">${duration} дн.</div>
-        `;
+            <div class="bottleneck-value bottleneck-value--${level}">${formatDuration(duration)}</div>`;
 
         list.appendChild(row);
     });
