@@ -44,6 +44,8 @@ const currentDiagramInfo = document.getElementById('current-diagram-info');
 const currentDiagramName = document.getElementById('current-diagram-name');
 const currentDiagramVersion = document.getElementById('current-diagram-version');
 
+
+
 // ===== Кэш семей и график =====
 let familiesCache = []; // сюда сохраняются сгруппированные данные
 let selectedFamilyRootId = ''; // выбранный rootId процесса
@@ -581,8 +583,14 @@ if (toSelect) {
 // ===== Обработчик выбора схемы для графика =====
 selectMetrics.addEventListener('change', () => {
     const id = selectMetrics.value;
+    const exportPdfBtn = document.getElementById('metrics-export-pdf-btn');
     // Кнопка "Открыть версию" активна только при выбранной схеме
     if (versionsMenuBtn) versionsMenuBtn.disabled = !id;
+    // Кнопка "Экспорт PDF" активна только при выбранной схеме
+    if (exportPdfBtn) {
+        exportPdfBtn.disabled = !id;
+        exportPdfBtn.style.display = id ? 'inline-flex' : 'none';
+    }
     updateCurrentDiagramInfo(id);
     if (!id) {
         chartBlock.style.display = 'none';
@@ -727,10 +735,20 @@ function updateCompareHeaders() {
     const fromText = fromSelect?.selectedOptions?.[0]?.textContent || 'V1';
     const toText = toSelect?.selectedOptions?.[0]?.textContent || 'V2';
 
-    // Достаём "V1" / "V2" из текста вида "V2 — ттт"
+    // "V1" / "V2" из текста вида "V2 — ттт"
     const fromMatch = fromText.match(/^V\d+/i);
     const toMatch = toText.match(/^V\d+/i);
 
     thFrom.textContent = fromMatch ? fromMatch[0] : 'V1';
     thTo.textContent = toMatch ? toMatch[0] : 'V2';
+}
+
+// ===== Экспорт PDF =====
+const exportPdfBtn = document.getElementById('metrics-export-pdf-btn');
+if (exportPdfBtn) {
+    exportPdfBtn.addEventListener('click', () => {
+        const id = selectMetrics ? selectMetrics.value : '';
+        if (!id) return;
+        window.open(`/api/report/metrics/${id}`, '_blank');
+    });
 }

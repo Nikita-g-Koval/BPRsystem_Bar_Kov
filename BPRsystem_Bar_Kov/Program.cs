@@ -1,5 +1,8 @@
 using BPRsystem_Bar_Kov.Data;
+using BPRsystem_Bar_Kov.Services;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +11,13 @@ builder.Services.AddControllersWithViews();
 // Подключение к postgreSQL
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Лицензия QuestPDF
+QuestPDF.Settings.License = LicenseType.Community;
+builder.Services.AddSingleton<ReportPdfGenerator>();
+
+//Для сохранения графиков в пнг (пдф) формате 
+builder.Services.AddSingleton<MetricsChartRenderer>();
 
 var app = builder.Build();
 

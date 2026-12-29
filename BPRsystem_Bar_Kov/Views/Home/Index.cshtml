@@ -58,6 +58,21 @@
     <!-- Удалить -->
     <button id="delete-btn" class="toolbar-btn" type="button" title="Удалить схему" hidden> Удалить</button>
 
+    <!-- Поиск по названию задачи -->
+    <div class="editor-dropdown">
+        <button id="search-btn" class="toolbar-btn" type="button" title="Найти задачу по названию"> Поиск задачи</button>
+        <div id="search-box" class="toolbar-search-box" hidden>
+            <input type="text" id="search-input" class="toolbar-input"
+                   placeholder="Название задачи…"
+                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            <button id="search-prev-btn" class="toolbar-btn" type="button" title="Предыдущее совпадение">↑</button>
+            <button id="search-next-btn" class="toolbar-btn" type="button" title="Следующее совпадение">↓</button>
+            <button id="search-clear-btn" class="toolbar-btn" type="button" title="Сбросить поиск">✕</button>
+            <span id="search-counter" class="search-counter"></span>
+        </div>
+    </div>
+
+
     <!-- Сохранение новой схемы -->
     <div id="new-scheme-box" class="toolbar-new-scheme" hidden>
         <input type="text" id="diagram-name-input" class="toolbar-input"
@@ -107,12 +122,24 @@
         <div id="bpmn-properties-content" class="bpmn-properties-content">
             <p class="text-muted">Выберите элемент на диаграмме, чтобы изменить его свойства.</p>
         </div>
-        <!-- ПАНЕЛЬ МЕТРИК  -->
+        <!-- ПАНЕЛЬ МЕТРИК -->
         <div id="diagram-metrics" class="diagram-metrics">
-            <span>Задач: <strong id="metric-tasks">0</strong></span>
-            <span>Длительность: <strong id="metric-duration">0</strong> мин.</span>
-            <span>Стоимость: <strong id="metric-cost">0</strong> руб.</span>
+            <div class="metric-pill">
+                <span class="metric-label">Задач</span>
+                <span class="metric-value" id="metric-tasks">0</span>
+            </div>
+            <div class="metric-pill">
+                <span class="metric-label">Длительность</span>
+                <span class="metric-value" id="metric-duration">0</span>
+                <span class="metric-label">мин.</span>
+            </div>
+            <div class="metric-pill">
+                <span class="metric-label">Стоимость</span>
+                <span class="metric-value" id="metric-cost">0</span>
+                <span class="metric-label">руб.</span>
+            </div>
         </div>
+
     </aside>
 </div>
 <link rel="stylesheet" href="~/dist/assets/bpmn-init.css" />
@@ -141,15 +168,14 @@
 
     .bpmn-properties-panel {
         position: absolute;
-        top: 8px;
+        top: 0;
         right: 0;
         width: 340px;
-        height: calc(100% - 16px);
+        height: 100%; 
         box-sizing: border-box;
         background: #ffffff;
         border: 1px solid #e5e7eb;
-        border-right: none;
-        border-radius: 14px 0 0 14px;
+        border-radius: 14px;
         box-shadow: -6px 0 24px rgba(0, 0, 0, 0.10);
         display: flex;
         flex-direction: column;
@@ -583,14 +609,42 @@
     /*Диаграмма метрик*/
     .diagram-metrics {
         display: flex;
-        gap: 20px;
-        font-size: 14px;
-        color: #333;
-        padding: 8px 15px;
-        background: #f8f9fa;
-        border-bottom: 1px solid #ddd;
-        position: relative;
+        gap: 10px;
+        padding: 12px 14px;
+        background: #ffffff;
+        flex-shrink: 0;
     }
+
+    .metric-pill {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center; 
+        justify-content: center;
+        text-align: center; 
+        gap: 3px;
+        padding: 8px 10px;
+        border-radius: 14px;
+        background: #FFFFB5;
+        box-shadow: 4px 4px 8px rgba(163, 177, 198, 0.45), -4px -4px 8px rgba(255, 255, 255, 0.9);
+    }
+
+    .metric-label {
+        font-size: 10px;
+        font-weight: 600;
+        color: #64748B;
+        line-height: 1.25;
+    }
+
+    .metric-value {
+        font-size: 16px;
+        font-weight: 700;
+        color: #3B4A5F;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+    }
+
 
     /* ---------- Индикатор автосохранения (облачко) ---------- */
 
@@ -870,5 +924,56 @@
 
     .custom-tool-btn:disabled svg {
         opacity: 0.4;
+    }
+    /* ---------- Поиск по названию задачи ---------- */
+
+    .toolbar-search-box {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1 1 420px;
+        max-width: 560px;
+    }
+
+        .toolbar-search-box[hidden] {
+            display: none;
+        }
+
+        .toolbar-search-box .toolbar-input {
+            flex: 1;
+            min-width: 160px;
+        }
+
+    .search-counter {
+        font-size: 12px;
+        color: #6b7280;
+        min-width: 44px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    /* Подсветка найденной задачи на холсте */
+    .bpmn-search-hit .djs-visual > rect,
+    .bpmn-search-hit .djs-visual > circle,
+    .bpmn-search-hit .djs-visual > ellipse,
+    .bpmn-search-hit .djs-visual > polygon,
+    .bpmn-search-hit .djs-visual > path {
+        stroke: #D81B60 !important; /* розовый контур */
+        stroke-width: 3px !important;
+        filter: drop-shadow(0 0 6px rgba(233, 30, 99, 0.8)); /* розовое свечение */
+    }
+
+    .bpmn-search-hit {
+        animation: bpmn-search-pulse 1.2s ease-in-out infinite;
+    }
+
+    @@keyframes bpmn-search-pulse {
+        0%, 100% {
+                filter: drop-shadow(0 0 0 rgba(230, 126, 34, 0));
+            }
+
+        50% {
+                filter: drop-shadow(0 0 8px rgba(230, 126, 34, 0.9));
+            }
     }
 </style>

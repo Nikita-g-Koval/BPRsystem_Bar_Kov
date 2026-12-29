@@ -1173,17 +1173,29 @@ eventBus.on('element.dblclick', (event) => {
 const propertiesPanel = document.getElementById('bpmn-properties-panel');
 const propertiesCloseBtn = document.getElementById('bpmn-properties-close');
 
-if (propertiesCloseBtn && propertiesPanel) {
-    propertiesCloseBtn.addEventListener('click', () => {
-        propertiesPanel.classList.add('is-closed');
-    });
+function closePropertiesPanel() {
+    propertiesPanel.classList.add('is-closed');
+    propertiesContent.innerHTML = '<p class="text-muted">Выберите элемент диаграммы, чтобы изменить его свойства.</p>';
+}
+
+function openPropertiesPanel() {
+    propertiesPanel.classList.remove('is-closed');
+}
+
+if (propertiesCloseBtn) {
+    propertiesCloseBtn.addEventListener('click', closePropertiesPanel);
 }
 
 bpmnModeler.on('selection.changed', (event) => {
-    if (event.newSelection && event.newSelection.length > 0 && propertiesPanel) {
-        propertiesPanel.classList.remove('is-closed');
+    const selection = event.newSelection || [];
+
+    if (selection.length > 0) {
+        openPropertiesPanel();   // выбрали элемент — панель открывается
+    } else {
+        closePropertiesPanel();  // сняли выделение (пустой клик, Escape) — закрывается
     }
 });
+
 // ======================
 // UI верхнего меню: Новая схема / Сохранить / Открыть / Удалить
 // ======================
@@ -2607,3 +2619,184 @@ startWhenReady(() => setTimeout(initFileImportExport, 150));
 startWhenReady(() => setTimeout(initMinimap, 120));
 
 startWhenReady(() => setTimeout(initSidebarViewTools, 80));
+// ======================
+// ПОИСК ПО НАЗВАНИЮ ЗАДАЧИ
+// ======================
+function initTaskSearch() {
+    const searchBtn = document.getElementById('search-btn');
+    const searchBox = document.getElementById('search-box');
+    const searchInput = document.getElementById('search-input');
+    const prevBtn = document.getElementById('search-prev-btn');
+    const nextBtn = document.getElementById('search-next-btn');
+    const clearBtn = document.getElementById('search-clear-btn');
+    const counter = document.getElementById('search-counter');
+
+    if (!searchBtn || !searchBox || !searchInput) return;
+
+    const canvas = bpmnModeler.get('canvas');
+    const elementRegistry = bpmnModeler.get('elementRegistry');
+
+    let matches = [];        // массив найденных элементов
+    let currentIndex = -1;   // индекс текущего совпадения
+    let highlightedElement = null;
+
+    // ---------- Утилиты ----------
+
+    function clearHighlight() {
+        if (highlightedElement) {
+            const gfx = elementRegistry.getGraphics(highlightedElement);
+            if (gfx) gfx.classList.remove('bpmn-search-hit');
+            highlightedElement = null;
+        }
+    }
+
+    function highlightElement(element) {
+        clearHighlight();
+        if (!element) return;
+        const gfx = elementRegistry.getGraphics(element);
+        if (!gfx) return;
+        gfx.classList.add('bpmn-search-hit');
+        highlightedElement = element;
+    }
+
+    function focusElement(element) {
+        if (!element) return;
+        try {
+            // Центрация холста по элементу
+            canvas.scrollToElement(element, { top: 80, left: 80 });
+            // Выделение элемента и открытия панели св-в
+            const selection = bpmnModeler.get('selection');
+            selection.select(element);
+        } catch (e) {
+            console.warn('Не удалось сфокусироваться на элементе:', e);
+        }
+        highlightElement(element);
+    }
+
+    function updateCounter() {
+        if (!counter) return;
+        if (matches.length === 0) {
+            counter.textContent = searchInput.value.trim() ? '0' : '';
+        } else {
+            counter.textContent = `${currentIndex + 1} / ${matches.length}`;
+        }
+    }
+
+    // ---------- Поиск ----------
+
+    function performSearch() {
+        const query = searchInput.value.trim().toLowerCase();
+        clearHighlight();
+        matches = [];
+        currentIndex = -1;
+
+        if (!query) {
+            updateCounter();
+            return;
+        }
+
+        // Поиск только для задач (Activity)
+        elementRegistry.forEach(el => {
+            if (!el || !el.businessObject) return;
+            if (el.labelTarget) return;
+            if (!el.businessObject.$instanceOf('bpmn:Activity')) return;
+
+            const name = (el.businessObject.name || '').toLowerCase();
+            if (name.includes(query)) {
+                matches.push(el);
+            }
+        });
+
+        if (matches.length > 0) {
+            currentIndex = 0;
+            focusElement(matches[currentIndex]);
+        }
+        updateCounter();
+    }
+
+    function goNext() {
+        if (matches.length === 0) return;
+        currentIndex = (currentIndex + 1) % matches.length;
+        focusElement(matches[currentIndex]);
+        updateCounter();
+    }
+
+    function goPrev() {
+        if (matches.length === 0) return;
+        currentIndex = (currentIndex - 1 + matches.length) % matches.length;
+        focusElement(matches[currentIndex]);
+        updateCounter();
+    }
+
+    function resetSearch() {
+        searchInput.value = '';
+        matches = [];
+        currentIndex = -1;
+        clearHighlight();
+        updateCounter();
+    }
+
+    // ---------- События ----------
+
+    searchBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasHidden = searchBox.hidden;
+        searchBox.hidden = !wasHidden;
+        searchBtn.setAttribute('aria-expanded', String(!searchBox.hidden));
+        if (!searchBox.hidden) {
+            setTimeout(() => searchInput.focus(), 0);
+        } else {
+            resetSearch();
+        }
+    });
+
+    // Поиск по мере ввода (debounce)
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(performSearch, 250);
+    });
+
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Enter — следующее совпадение, Shift+Enter — предыдущее
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (e.shiftKey) goPrev(); else goNext();
+        } else if (e.key === 'Escape') {
+            searchBox.hidden = true;
+            resetSearch();
+        }
+    });
+
+    if (nextBtn) nextBtn.addEventListener('click', goNext);
+    if (prevBtn) prevBtn.addEventListener('click', goPrev);
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+        resetSearch();
+        searchInput.focus();
+    });
+
+    // Сброс подсветки при изменении схемы / импорте / клике по холсту
+    bpmnModeler.on('import.done', () => {
+        matches = [];
+        currentIndex = -1;
+        clearHighlight();
+        updateCounter();
+    });
+
+    bpmnModeler.on('commandStack.changed', () => {
+        // Пересчитывание совпадений при изменение схемы
+        if (!searchBox.hidden && searchInput.value.trim()) {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(performSearch, 300);
+        }
+    });
+
+    // Клик по холсту = снять подсветку
+    eventBus.on('canvas.click', () => {
+        clearHighlight();
+    });
+
+    updateCounter();
+}
+
+startWhenReady(() => setTimeout(initTaskSearch, 100));
