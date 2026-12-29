@@ -53,6 +53,9 @@ let currentDiagramId = null;
 let isLoadingDiagram = false;         
 let isSystemUpdate = false;           // перекраска/подсветка — не считаем за пользовательское изменение
 
+// Роли
+let availableRoles = []; // кэш ролей
+
 //Индикатор автосохранения ОБЛАЧКО
 const autoSaveIndicatorEl = document.getElementById('autosave-indicator');
 /** Состояния:
@@ -89,6 +92,18 @@ function scheduleFullRecolor() {
     setTimeout(runFullRecolor, 0);
     setTimeout(runFullRecolor, 100);
     setTimeout(runFullRecolor, 300);
+}
+
+// Загрузка ролей
+async function loadRoles() {
+    try {
+        const res = await fetch('/api/roles');
+        if (res.ok) {
+            availableRoles = await res.json();
+        }
+    } catch (e) {
+        console.error('Не удалось загрузить роли:', e);
+    }
 }
 
 // Подсчёт общих метрик схемы
@@ -719,6 +734,7 @@ function renderMultipleEventEditor(element, container) {
     container.appendChild(section);
 }
 
+// Отображение свойств элемента
 function renderProperties(element) {
     propertiesContent.innerHTML = '';
 
@@ -754,6 +770,7 @@ function renderProperties(element) {
 
     const fields = [];
 
+    // Настройки полей свойств выбранного элемента
     function addBprField(label, key, type = 'number') {
         const field = createField(label, key, businessObject[key], type);
         field.input.addEventListener('change', () => {
@@ -779,12 +796,55 @@ function renderProperties(element) {
         bprSection.appendChild(field.wrapper);
     }
 
+    // Добавление и заполнение селекта ролей для задач
+    function addRoleSelectField(label, key) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'bpr-field';
+
+        const caption = document.createElement('label');
+        caption.textContent = label;
+
+        const select = document.createElement('select');
+        select.className = 'bpr-select'; // можно использовать form-select
+
+        // Пустой вариант
+        const empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = '— не выбрана —';
+        select.appendChild(empty);
+
+        // Роли из кэша
+        availableRoles.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = r.name;
+            opt.textContent = r.name;
+            select.appendChild(opt);
+        });
+
+        // Текущее значение из businessObject (если уже задано)
+        const current = element.businessObject[key];
+        if (current) select.value = current;
+
+        select.addEventListener('change', () => {
+            updateBprProperty(element, key, select.value);
+        });
+
+        wrapper.appendChild(caption);
+        wrapper.appendChild(select);
+
+        // возвращаем в структуру, совместимую с addBprField (если нужно)
+        fields.push({ wrapper, input: select, key });
+        bprSection.appendChild(wrapper);
+    }
+
     if (isType(element, 'bpmn:Activity')) {
         addBprField('Длительность (мин.)', 'duration');
         addBprField('Стоимость (руб.)', 'cost');
         addBprField('Количество исполнителей', 'resourceCount');
-        addBprField('Роль исполнителя', 'resourceRole', 'text');
         addBprField('Вероятность успешного выполнения (%)', 'successProbability');
+
+        // Добавление селекта ролей
+        addRoleSelectField('Роль исполнителя', 'resourceRole');
     }
 
     if (isType(element, 'bpmn:Event')) {
@@ -825,9 +885,10 @@ function renderProperties(element) {
     }
 }
 
+
 bpmnModeler.on('selection.changed', event => {
     renderProperties(event.newSelection[0]);
-    // Обновляем метрики при каждом клике
+    // Обновляние метрик при каждом клике
     updateMetricsDisplay();
 });
 
@@ -835,8 +896,12 @@ bpmnModeler.on('selection.changed', event => {
 // Старт
 // ======================
 
+// Загрузка ролей
+loadRoles();
+
 async function initializeBpmn() {
     try {
+        
         await bpmnModeler.createDiagram();
         setTimeout(() => scheduleFullRecolor(), 50);
         console.log('BPMN-редактор инициализирован!');

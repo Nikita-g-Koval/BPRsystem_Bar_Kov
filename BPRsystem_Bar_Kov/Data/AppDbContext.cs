@@ -13,8 +13,7 @@ namespace BPRsystem_Bar_Kov.Data
         public DbSet<Company> Companies { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<CompanyUser> CompanyUsers { get; set; }
-        public DbSet<ProcessModel> ProcessModels { get; set; }
-
+        public DbSet<ProcessModel> ProcessModels { get; set; } 
         public DbSet<DiagramMetric> DiagramMetrics { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -34,6 +33,11 @@ namespace BPRsystem_Bar_Kov.Data
                 .WithMany()
                 .HasForeignKey(m => m.ProcessModelId)
                 .OnDelete(DeleteBehavior.Cascade); // при удалении схемы удаляем и её метрики
+
+            // Настройка уникальности имени для РОЛЕЙ
+            modelBuilder.Entity<Role>()
+                .HasIndex(r => r.Name)
+                .IsUnique();
         }
     }
 }
