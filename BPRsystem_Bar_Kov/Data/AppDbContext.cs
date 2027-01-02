@@ -13,8 +13,10 @@ namespace BPRsystem_Bar_Kov.Data
         public DbSet<Company> Companies { get; set; }
         public DbSet<Role> Roles { get; set; }
         public DbSet<CompanyUser> CompanyUsers { get; set; }
-        public DbSet<ProcessModel> ProcessModels { get; set; } 
+        public DbSet<ProcessModel> ProcessModels { get; set; }
         public DbSet<DiagramMetric> DiagramMetrics { get; set; }
+        public DbSet<ProcessInstance> ProcessInstances { get; set; }
+        public DbSet<ProcessTask> ProcessTasks { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
