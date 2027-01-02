@@ -11,14 +11,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 var app = builder.Build();
 
-//Для сохранения графиков в пнг (пдф) формате 
-builder.Services.AddSingleton<MetricsChartRenderer>();
-
-// Движок процессов
-builder.Services.AddScoped<ProcessEngine>();
-
-var app = builder.Build();
-
 // Загрузка стартовых ролей
 using (var scope = app.Services.CreateScope())
 {
