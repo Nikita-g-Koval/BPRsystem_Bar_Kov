@@ -19,6 +19,9 @@ builder.Services.AddSingleton<ReportPdfGenerator>();
 //Для сохранения графиков в пнг (пдф) формате 
 builder.Services.AddSingleton<MetricsChartRenderer>();
 
+// Движок процессов
+builder.Services.AddScoped<ProcessEngine>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
