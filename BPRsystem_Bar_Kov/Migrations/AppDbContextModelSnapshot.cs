@@ -119,34 +119,6 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.ToTable("DiagramMetrics");
                 });
 
-            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessInstance", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<long>("ProcessModelId")
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProcessModelId");
-
-                    b.ToTable("ProcessInstances");
-                });
-
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessModel", b =>
                 {
                     b.Property<long>("Id")
@@ -177,45 +149,6 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.HasIndex("ParentId");
 
                     b.ToTable("ProcessModels");
-                });
-
-            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessTask", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("AssigneeRole")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ElementId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<long>("ProcessInstanceId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("TaskName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProcessInstanceId");
-
-                    b.ToTable("ProcessTasks");
                 });
 
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.Role", b =>
@@ -318,17 +251,6 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.Navigation("ProcessModel");
                 });
 
-            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessInstance", b =>
-                {
-                    b.HasOne("BPRsystem_Bar_Kov.Models.ProcessModel", "ProcessModel")
-                        .WithMany()
-                        .HasForeignKey("ProcessModelId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("ProcessModel");
-                });
-
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessModel", b =>
                 {
                     b.HasOne("BPRsystem_Bar_Kov.Models.ProcessModel", "Parent")
@@ -339,17 +261,6 @@ namespace BPRsystem_Bar_Kov.Migrations
                     b.Navigation("Parent");
                 });
 
-            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessTask", b =>
-                {
-                    b.HasOne("BPRsystem_Bar_Kov.Models.ProcessInstance", "ProcessInstance")
-                        .WithMany("Tasks")
-                        .HasForeignKey("ProcessInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("ProcessInstance");
-                });
-
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.User", b =>
                 {
                     b.HasOne("BPRsystem_Bar_Kov.Models.Role", "GlobalRole")
@@ -357,11 +268,6 @@ namespace BPRsystem_Bar_Kov.Migrations
                         .HasForeignKey("GlobalRoleId");
 
                     b.Navigation("GlobalRole");
-                });
-
-            modelBuilder.Entity("BPRsystem_Bar_Kov.Models.ProcessInstance", b =>
-                {
-                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("BPRsystem_Bar_Kov.Models.User", b =>
