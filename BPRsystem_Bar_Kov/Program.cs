@@ -1,4 +1,5 @@
 using BPRsystem_Bar_Kov.Data;
+using BPRsystem_Bar_Kov.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +9,8 @@ builder.Services.AddControllersWithViews();
 // Подключение к postgreSQL
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Подключение движка
+builder.Services.AddScoped<ProcessEngine>();
 
 var app = builder.Build();
 

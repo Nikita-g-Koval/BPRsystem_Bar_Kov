@@ -26,7 +26,7 @@ namespace BPRsystem_Bar_Kov.Services
 
             // 2. Найти StartEvent в XML и перейти к следующему элементу
             var nextElement = FindStartNext(model.BpmnXml);
-            if (string.IsNullOrEmpty(nextElement.id))
+            if (!string.IsNullOrEmpty(nextElement.id))
             {
                 await CreateTaskForElement(instance.Id, nextElement, model.BpmnXml);
             }

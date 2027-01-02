@@ -1,0 +1,57 @@
+﻿@{
+    ViewData["Title"] = "Запущенные процессы";
+}
+
+<div style="padding: 20px;">
+    <h2 class="mb-4">Запущенные процессы</h2>
+
+    <!-- Запуск нового процесса -->
+    <div class="d-flex gap-2 mb-4" style="align-items:center;">
+        <select id="start-model-select" class="form-select" style="width: 400px;">
+            <option value="">-- Выберите схему для запуска --</option>
+        </select>
+        <button id="start-btn" class="btn btn-primary">Запустить процесс</button>
+    </div>
+
+    <!-- Таблица экземпляров -->
+    <h4>Экземпляры</h4>
+    <table class="table table-bordered" style="max-width: 1000px;">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Схема</th>
+                <th>Статус</th>
+                <th>Начат</th>
+                <th>Завершён</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="instances-tbody">
+            <tr><td colspan="6" class="text-muted">Загрузка…</td></tr>
+        </tbody>
+    </table>
+
+    <!-- Задачи выбранного экземпляра -->
+    <div id="tasks-block" style="display:none;">
+        <h4>Задачи экземпляра <span id="selected-instance-id"></span></h4>
+        <table class="table table-bordered" style="max-width: 1000px;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Элемент</th>
+                    <th>Задача</th>
+                    <th>Роль</th>
+                    <th>Статус</th>
+                    <th>Создана</th>
+                    <th>Выполнена</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="tasks-tbody"></tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/execution.js"></script>
+}
